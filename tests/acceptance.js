@@ -318,7 +318,7 @@ async function playLevel(page, n, missionValue) {
     const fitRows = [];
     let mustFitOk = true;
     let count = 0;
-    const SIZES = [[360, 640], [390, 844], [768, 1024], [1280, 800]];
+    const SIZES = [[360, 640], [390, 664], [430, 739], [412, 839], [768, 1024], [1280, 800]];
     for (const [w, h] of SIZES) {
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
       const page = await ctx.newPage();
@@ -351,9 +351,9 @@ async function playLevel(page, n, missionValue) {
       fitRows.push(`${w}×${h}: ${scrolls.length ? 'scrolls a little on ' + scrolls.join(', ') : 'every screen fits'}`);
       await ctx.close();
     }
-    check(12, 'Layout fine at 360, 390, 768 and 1280 px wide (no sideways scroll); screenshots taken', !overflow.length,
+    check(12, 'Layout fine from 360 to 1280 px wide (no sideways scroll); screenshots taken', !overflow.length,
       `Sideways overflow: ${overflow.length ? overflow.join(', ') : 'none'}. ${count + 1} screenshots in tests/screenshots/.`);
-    check(13, 'Screens fit without scrolling on a standard phone, a tablet and a laptop', mustFitOk, fitRows.join('. ') + '.');
+    check(13, 'Screens fit without scrolling on current phones (inside the browser), a tablet and a laptop', mustFitOk, fitRows.join('. ') + '.');
   }
 
   await browser.close();
