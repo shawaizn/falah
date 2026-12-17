@@ -1,6 +1,7 @@
 import { store } from '../store.js';
 import { C, esc, badge, progressBar } from '../ui.js';
 import { emblem, lantern, lockIcon, checkIcon } from '../art.js';
+import { levelScene } from '../levelart.js';
 
 export function tricksFound() {
   const found = new Map(); // trick number -> level
@@ -48,7 +49,7 @@ export function journeyView() {
         const lit = store.lanterns(sc.n);
         const complete = store.isComplete(sc.n);
         return `<li class="level-row ${open ? '' : 'locked'}">
-          <span class="lr-emblem">${emblem(sc.n, 48)}</span>
+          <span class="lr-art">${levelScene(sc.n, 'still')}<span class="lr-emblem">${emblem(sc.n, 40)}</span></span>
           <span class="lr-text"><span class="lr-num">Level ${sc.n}</span><span class="lr-title">${esc(sc.title)}</span></span>
           <span class="lr-lanterns" aria-label="${lit.filter(Boolean).length} of 3 lanterns">${lit.map(l => lantern(l)).join('')}</span>
           ${open ? `<a class="btn btn-ghost btn-sm" href="#/level/${sc.n}">${complete ? 'Replay' : 'Play'}<span class="visually-hidden"> level ${sc.n}</span></a>` : `<span class="lr-lock">${lockIcon()}<span class="visually-hidden">Locked</span></span>`}

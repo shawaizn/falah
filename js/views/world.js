@@ -1,16 +1,17 @@
 import { store } from '../store.js';
 import { C, esc, badge, textItem, mediaCard, progressBar, minutesFor } from '../ui.js';
 import { worldScene, emblem, lantern, lockIcon, checkIcon, playIcon } from '../art.js';
+import { levelScene } from '../levelart.js';
 
 // Node positions on the level path, as percentages of the map box (x, y).
 const NODES = [
   [26, 5], [58, 13], [76, 23], [50, 33], [24, 43], [46, 53], [76, 63], [52, 73], [26, 84], [62, 95]
 ];
 
-function pathD() {
-  // A smooth curve through the nodes, in a 100 × 100 box.
+function pathD(upTo = NODES.length - 1) {
+  // A smooth curve through the nodes (up to node index upTo), in a 100 × 100 box.
   let d = `M ${NODES[0][0]} ${NODES[0][1]}`;
-  for (let i = 1; i < NODES.length; i++) {
+  for (let i = 1; i <= upTo; i++) {
     const [x0, y0] = NODES[i - 1];
     const [x1, y1] = NODES[i];
     const my = (y0 + y1) / 2;
@@ -38,11 +39,11 @@ export function worldView(worldId) {
     const complete = store.isComplete(n);
     const current = n === next;
     const lit = store.lanterns(n);
-    const state = complete ? 'complete' : current ? 'current' : unlocked ? 'open' : 'locked';
+    const state = complete ? 'is-done' : current ? 'current' : unlocked ? 'open' : 'locked';
     const label = `Level ${n}: ${sc.title}. ${complete ? 'Complete' : current ? 'Next up' : unlocked ? 'Open' : 'Locked'}.`;
     const inner = `
       <span class="node-medal">${emblem(n, 64)}${!unlocked ? `<span class="node-lock">${lockIcon()}</span>` : ''}${complete ? `<span class="node-check">${checkIcon()}</span>` : ''}</span>
-      <span class="node-label"><span class="node-num">Level ${n}</span><span class="node-title">${esc(sc.title)}</span>
+      <span class="node-label"><span class="node-thumb">${levelScene(n, 'still')}</span><span class="node-num">Level ${n}</span><span class="node-title">${esc(sc.title)}</span>
       ${unlocked ? `<span class="node-lanterns" aria-hidden="true">${lit.map(l => lantern(l)).join('')}</span>` : ''}</span>`;
     return unlocked
       ? `<a class="node ${state}" href="#/level/${n}" style="--x:${x}%;--y:${y}%" aria-label="${esc(label)}">${inner}</a>`
@@ -87,7 +88,7 @@ export function worldView(worldId) {
         <div class="map">
           <svg class="map-path" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
             <path d="${pathD()}" class="path-base" vector-effect="non-scaling-stroke"/>
-            <path d="${pathD()}" class="path-lit" pathLength="9" style="stroke-dasharray:${reached} 9" vector-effect="non-scaling-stroke"/>
+            ${reached > 0 ? `<path d="${pathD(reached)}" class="path-lit" vector-effect="non-scaling-stroke"/>` : ''}
           </svg>
           ${nodes}${practiceNode}
         </div>

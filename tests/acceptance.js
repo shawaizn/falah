@@ -81,7 +81,7 @@ async function playLevel(page, n, missionValue) {
     await page.reload();
     await page.goto(BASE + '#/world/myself');
     await page.waitForSelector('.map');
-    const l1 = await page.locator('.node.complete').count();
+    const l1 = await page.locator('.node.is-done').count();
     const l2open = await page.locator('a.node[href="#/level/2"]').count();
     const locked = await page.locator('.node.locked').count();
     const stat = await page.locator('.stat').first().innerText();

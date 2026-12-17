@@ -440,8 +440,8 @@ a.world-card::after {
 }
 
 /* Level map */
-.map { position: relative; height: 1350px; margin-top: 5rem; overflow-x: clip; overflow-y: visible; padding: 0 4px; }
-@media (min-width: 640px) { .map { height: 1250px; } }
+.map { position: relative; height: 1600px; margin-top: 5rem; overflow-x: clip; overflow-y: visible; padding: 0 4px; }
+@media (min-width: 640px) { .map { height: 1450px; } }
 .map-path { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .path-base { fill: none; stroke: rgba(255,255,255,.18); stroke-width: 4; stroke-dasharray: 2 10; stroke-linecap: round; }
 .path-lit { fill: none; stroke: var(--gold); stroke-width: 5; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(243,198,107,.8)); transition: stroke-dasharray 1s var(--ease); }
@@ -459,6 +459,11 @@ a.world-card::after {
 .node .emblem { width: 64px; height: 64px; filter: drop-shadow(0 8px 16px rgba(0,0,0,.5)); }
 a.node:hover .node-medal, a.node:focus-visible .node-medal { transform: scale(1.1) translateY(-3px); }
 .node-label { display: flex; flex-direction: column; padding: .45rem .7rem; border-radius: 14px; background: rgba(9,10,32,.78); border: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.node-thumb { display: block; height: 62px; margin: -.45rem -.7rem .45rem; border-radius: 13px 13px 0 0; overflow: hidden; }
+.node-thumb .level-scene { width: 100%; height: 100%; display: block; }
+.node.locked .node-thumb .level-scene { filter: grayscale(.85) brightness(.5); }
+.node.current .node-thumb { box-shadow: inset 0 -2px 0 var(--gold); }
+.level-scene.still *, .level-scene.still { animation: none !important; }
 .node-num { font-size: .68rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
 .node-title { font-size: .86rem; font-weight: 650; line-height: 1.25; }
 .node-lanterns { display: flex; justify-content: center; gap: 4px; margin-top: .3rem; }
@@ -467,7 +472,7 @@ a.node:hover .node-medal, a.node:focus-visible .node-medal { transform: scale(1.
 .node.current .node-medal::before { border-color: var(--gold); box-shadow: 0 0 0 0 rgba(243,198,107,.6); animation: pulse 2.2s var(--ease) infinite; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(243,198,107,.55); } 70% { box-shadow: 0 0 0 18px rgba(243,198,107,0); } 100% { box-shadow: 0 0 0 0 rgba(243,198,107,0); } }
 .node.current .node-label { border-color: rgba(243,198,107,.6); }
-.node.complete .node-medal::before { border-color: rgba(79,216,168,.7); }
+.node.is-done .node-medal::before { border-color: rgba(79,216,168,.7); }
 .node.locked { color: var(--ink-dim); }
 .node.locked .emblem { filter: grayscale(1) brightness(.45); }
 .node.locked .node-label { opacity: .75; }
@@ -876,7 +881,13 @@ a.node:hover .node-medal, a.node:focus-visible .node-medal { transform: scale(1.
 .sc-l { font-size: .85rem; color: var(--ink-soft); font-weight: 600; margin-bottom: .4rem; }
 
 .level-rows { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
-.level-row { display: grid; grid-template-columns: auto 1fr auto auto; gap: .9rem; align-items: center; padding: .7rem .9rem; border-radius: var(--r); background: var(--glass); border: 1px solid var(--line); }
+.lr-art { position: relative; display: block; width: 112px; height: 64px; border-radius: 12px; overflow: visible; }
+.lr-art .level-scene { width: 100%; height: 100%; display: block; border-radius: 12px; box-shadow: 0 0 0 1px var(--line-2); }
+.lr-art .lr-emblem { position: absolute; right: -10px; bottom: -8px; }
+.lr-art .emblem { display: block; filter: drop-shadow(0 4px 10px rgba(0,0,0,.6)); }
+.level-row.locked .lr-art .level-scene { filter: grayscale(.85) brightness(.55); }
+@media (max-width: 480px) { .lr-art { width: 84px; height: 54px; } .lr-art .emblem { width: 32px; height: 32px; } }
+.level-row { display: grid; grid-template-columns: auto 1fr auto auto; gap: .9rem 1.2rem; align-items: center; padding: .7rem .9rem; border-radius: var(--r); background: var(--glass); border: 1px solid var(--line); }
 .level-row.locked { opacity: .55; }
 .level-row.locked .emblem { filter: grayscale(1); }
 .lr-text { display: flex; flex-direction: column; min-width: 0; }
