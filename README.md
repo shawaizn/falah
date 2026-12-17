@@ -19,10 +19,16 @@ Status: draft content. Nothing has been reviewed by a scholar yet, and the app s
 | `js/store.js` | Progress on the device: levels, lanterns, prayer rung, practice days, export and delete |
 | `js/art.js` | All artwork, drawn in SVG (world scenes, level emblems, lanterns). Abstract only: no people are drawn |
 | `js/ui.js` | Shared pieces: verse cards, video cards, badges |
+| `js/sheet.js` | The slide-up panel and the swipeable card decks |
+| `js/levelart.js` | One illustrated scene per level |
 | `js/views/` | One file per screen: `home`, `world` (level map), `level`, `practice`, `journey` (and settings) |
 | `fonts/` | Fraunces and Inter, served locally (SIL Open Font License) |
 | `manifest.json`, `sw.js`, `icons/` | Install to home screen and offline use |
 | `tests/acceptance.js` | The acceptance tests (Playwright) |
+
+### One screen per view
+
+Each view is built to fit the screen with no scrolling on a standard phone (390×844), a tablet and a laptop. Longer content moves sideways instead: the level map scrolls left and right, and verses, tricks and "Go deeper" are card decks you swipe (or step through with the arrow keys and the Next button). Background detail opens in a panel that slides up: "About this module", the full ladder, the seven tricks, and "Share your week". On very small phones (360×640) a few screens scroll a little rather than shrink the text further. `tests/acceptance.js` test 13 reports exactly which.
 
 ### How a level works
 

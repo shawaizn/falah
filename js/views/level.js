@@ -2,6 +2,7 @@ import { store } from '../store.js';
 import { C, esc, badge, textItem, mediaCard, minutesFor } from '../ui.js';
 import { emblem, lantern, arrowIcon, sparks, checkIcon } from '../art.js';
 import { levelScene } from '../levelart.js';
+import { deck } from '../sheet.js';
 
 export function stepsFor(sc) {
   const steps = [
@@ -63,7 +64,7 @@ export function levelView(nStr, stepStr) {
   <div class="stage-controls">
     <a class="btn btn-ghost" href="#/level/${n}/${i - 1}" data-key="prev">${arrowIcon('left')} Back</a>
     <a class="btn btn-gold" href="#/level/${n}/${i + 1}" data-key="next" ${mark ? `data-mark="${mark}" data-level="${n}"` : ''}>
-      ${mark === 'story' ? 'I read the story' : mark === 'verses' ? 'I read the verses' : 'Next'} ${arrowIcon('right')}</a>
+      <span class="next-label">${mark === 'story' ? 'I read the story' : mark === 'verses' ? 'I read the verses' : 'Next'}</span> ${arrowIcon('right')}</a>
   </div>`;
 
   return `<div class="view view-level step-${step.key}" data-level="${n}">
@@ -111,7 +112,7 @@ function versesStep(sc) {
   return `<section class="reading" aria-labelledby="verses-title">
     <p class="eyebrow">From the sources</p>
     <h1 id="verses-title" class="h1">The verses</h1>
-    <div class="verse-stack">${sc.verses.map(textItem).join('')}</div>
+    <div class="verse-stack">${deck(sc.verses.map(textItem), 'Verses', 'Next verse')}</div>
   </section>`;
 }
 
@@ -121,8 +122,7 @@ function trickStep(sc) {
     <p class="eyebrow">${numbered ? 'Revealed' : 'Look closer'}</p>
     <h1 id="trick-title" class="h1">${numbered ? (sc.highlights.filter(h => h.trick).length > 1 ? 'Two of his tricks' : 'One of his tricks') : 'The key insight'}</h1>
     ${numbered ? '<p class="lead-soft">Shaytan has seven tricks. He moves to the next only when the one before fails. This scene shows you:</p>' : ''}
-    <div class="trick-reveal">
-      ${sc.highlights.map((h, k) => `
+    <div class="trick-reveal">${deck(sc.highlights.map((h, k) => `
       <article class="trick-card ${h.trick ? 'numbered' : 'insight'}" style="--k:${k}" ${h.trick ? `data-trick="${h.trick}"` : ''}>
         <div class="trick-badge" aria-hidden="true">${h.trick ? h.trick : '✦'}</div>
         <p class="trick-num">${h.trick ? `Trick ${h.trick}` : 'Insight'}</p>
@@ -131,7 +131,7 @@ function trickStep(sc) {
         ${h.text ? `<p>${esc(h.text)}</p>` : ''}
         ${h.note ? `<p class="meta">${esc(h.note)}</p>` : ''}
         ${badge(h)}
-      </article>`).join('')}
+      </article>`), 'Tricks', 'Next trick')}
     </div>
   </section>`;
 }
@@ -139,16 +139,13 @@ function trickStep(sc) {
 function capital(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
 function codexStep(n, sc) {
-  const texts = sc.sideNotes.filter(s => s.kind !== 'media');
-  const media = sc.sideNotes.filter(s => s.kind === 'media');
+  // Text first, then talks and papers, as one deck of cards.
+  const items = [...sc.sideNotes.filter(s => s.kind !== 'media'), ...sc.sideNotes.filter(s => s.kind === 'media')];
   return `<section class="reading wide" aria-labelledby="codex-title">
     <p class="eyebrow">Optional</p>
     <h1 id="codex-title" class="h1">Go deeper</h1>
-    ${n === 9 ? '<p class="lead-soft">Tricks 5 to 7 are not in the story. They are here instead.</p>' : '<p class="lead-soft">Supporting verses, hadith and talks. Read what helps, then go on to your mission.</p>'}
-    <div class="codex-grid">
-      <div class="codex-col">${texts.map(textItem).join('')}</div>
-      ${media.length ? `<div class="codex-col"><h2 class="h4">Watch and read</h2>${media.map(mediaCard).join('')}</div>` : ''}
-    </div>
+    <p class="lead-soft">${n === 9 ? 'Tricks 5 to 7 are not in the story. They are here instead.' : 'Supporting verses, hadith and talks. Swipe through, then go on to your mission.'}</p>
+    <div class="codex-deck">${deck(items.map(it => `<div class="codex-card">${textItem(it)}</div>`), 'Go deeper', 'Next card')}</div>
   </section>`;
 }
 

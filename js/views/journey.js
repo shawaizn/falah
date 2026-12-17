@@ -1,17 +1,8 @@
 import { store } from '../store.js';
-import { C, esc, badge, progressBar } from '../ui.js';
-import { emblem, lantern, lockIcon, checkIcon } from '../art.js';
+import { C, esc, badge } from '../ui.js';
+import { lantern, lockIcon } from '../art.js';
 import { levelScene } from '../levelart.js';
-
-export function tricksFound() {
-  const found = new Map(); // trick number -> level
-  C.SCENES.forEach(sc => {
-    if (!store.isComplete(sc.n)) return;
-    sc.highlights.forEach(h => h.trick && found.set(h.trick, sc.n));
-    sc.sideNotes.forEach(s => s.kind === 'trick' && found.set(s.trick, sc.n));
-  });
-  return found;
-}
+import { tricksFoundSet } from './world.js';
 
 function whereFound(n) {
   for (const sc of C.SCENES) {
@@ -26,107 +17,106 @@ export function checkinMessage() {
   return `This week I did my prayer practice on ${d.yes} of 7 days${d.partly ? ` (and ${d.partly} partly)` : ''}. What did you notice about me?`;
 }
 
+function ring(value, max, label) {
+  const pct = max ? value / max : 0;
+  const c = 2 * Math.PI * 20;
+  return `<span class="ring" role="img" aria-label="${esc(label)}: ${value} of ${max}">
+    <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="20" class="ring-bg"/><circle cx="24" cy="24" r="20" class="ring-fg" stroke-dasharray="${(pct * c).toFixed(1)} ${c.toFixed(1)}"/></svg>
+    <span class="ring-n">${value}<small>/${max}</small></span>
+    <span class="ring-l" aria-hidden="true">${esc(label)}</span>
+  </span>`;
+}
+
+// Journey: one screen. Four rings, the nine levels as a grid, and the seven tricks.
 export function journeyView() {
   const done = store.completedCount();
-  const lanterns = store.totalLanterns();
-  const found = tricksFound();
+  const found = tricksFoundSet();
   const days = store.daysThisWeek();
 
-  const stats = `
-  <div class="stat-cards">
-    <div class="stat-card"><span class="sc-n">${done}<small>/9</small></span><span class="sc-l">Levels complete</span>${progressBar(done, 9, 'Levels complete')}</div>
-    <div class="stat-card"><span class="sc-n">${lanterns}<small>/27</small></span><span class="sc-l">Lanterns lit</span>${progressBar(lanterns, 27, 'Lanterns lit')}</div>
-    <div class="stat-card"><span class="sc-n">${found.size}<small>/7</small></span><span class="sc-l">Tricks found</span>${progressBar(found.size, 7, 'Tricks found')}</div>
-    <div class="stat-card"><span class="sc-n">${days.yes}<small>/7</small></span><span class="sc-l">Practice days this week</span>${progressBar(days.yes, 7, 'Practice days')}</div>
+  const tiles = C.SCENES.map(sc => {
+    const open = store.isUnlocked(sc.n);
+    const lit = store.lanterns(sc.n);
+    const inner = `${levelScene(sc.n, 'still')}<span class="tile-shade" aria-hidden="true"></span>
+      <span class="tile-num">${sc.n}</span>
+      ${open ? `<span class="tile-lanterns" aria-hidden="true">${lit.map(l => lantern(l)).join('')}</span>` : `<span class="tile-lock" aria-hidden="true">${lockIcon()}</span>`}`;
+    const label = `Level ${sc.n}: ${sc.title}. ${open ? `${lit.filter(Boolean).length} of 3 lanterns` : 'Locked'}.`;
+    return `<li>${open
+      ? `<a class="level-tile" href="#/level/${sc.n}" aria-label="${esc(label)}" title="${esc(sc.title)}">${inner}</a>`
+      : `<span class="level-tile locked" role="img" aria-label="${esc(label)}">${inner}</span>`}</li>`;
+  }).join('');
+
+  return `<div class="view view-journey fit">
+    <header class="page-bar">
+      <div><p class="eyebrow">Your progress</p><h1 class="h1 page-title">Journey</h1></div>
+      <button type="button" class="btn btn-gold btn-sm" data-act="share-sheet">Share your week</button>
+    </header>
+    <div class="rings">
+      ${ring(done, 9, 'Levels')}
+      ${ring(store.totalLanterns(), 27, 'Lanterns')}
+      ${ring(found.size, 7, 'Tricks')}
+      ${ring(days.yes, 7, 'Days')}
+    </div>
+    <section class="level-grid-wrap" aria-labelledby="lv-title">
+      <h2 id="lv-title" class="strip-title">Levels</h2>
+      <ol class="level-grid" role="list">${tiles}</ol>
+    </section>
+    <button type="button" class="tricks-bar" data-act="tricks-sheet">
+      <span class="strip-title">The seven tricks</span>
+      <span class="trick-chips" aria-hidden="true">${C.TRICKS.map(t => `<span class="tchip ${found.has(t.n) ? 'found' : ''}">${found.has(t.n) ? t.n : '?'}</span>`).join('')}</span>
+      <span class="visually-hidden">${found.size} of 7 found. Open the list.</span>
+    </button>
   </div>`;
+}
 
-  const levels = `
-  <section class="section" aria-labelledby="lv-title">
-    <h2 id="lv-title" class="h2">Levels</h2>
-    <ol class="level-rows" role="list">
-      ${C.SCENES.map(sc => {
-        const open = store.isUnlocked(sc.n);
-        const lit = store.lanterns(sc.n);
-        const complete = store.isComplete(sc.n);
-        return `<li class="level-row ${open ? '' : 'locked'}">
-          <span class="lr-art">${levelScene(sc.n, 'still')}<span class="lr-emblem">${emblem(sc.n, 40)}</span></span>
-          <span class="lr-text"><span class="lr-num">Level ${sc.n}</span><span class="lr-title">${esc(sc.title)}</span></span>
-          <span class="lr-lanterns" aria-label="${lit.filter(Boolean).length} of 3 lanterns">${lit.map(l => lantern(l)).join('')}</span>
-          ${open ? `<a class="btn btn-ghost btn-sm" href="#/level/${sc.n}">${complete ? 'Replay' : 'Play'}<span class="visually-hidden"> level ${sc.n}</span></a>` : `<span class="lr-lock">${lockIcon()}<span class="visually-hidden">Locked</span></span>`}
-        </li>`;
-      }).join('')}
-    </ol>
-  </section>`;
-
-  const tricks = `
-  <section class="section" aria-labelledby="tr-title">
-    <h2 id="tr-title" class="h2">The seven tricks</h2>
-    <p class="section-sub">Each one is revealed as you finish the level where it appears.</p>
+export function tricksSheet() {
+  const found = tricksFoundSet();
+  return `<h2 id="tricks-title" class="h2">The seven tricks</h2>
+    <p class="muted">Each one is revealed as you finish the level where it appears.</p>
     <ul class="trick-collection" role="list">
       ${C.TRICKS.map(t => {
         const got = found.has(t.n);
-        return `<li class="trick-slot ${got ? 'found' : ''}">
-          <span class="ts-n">${got ? t.n : '?'}</span>
-          <span class="ts-name">${got ? esc(t.name) : `Found in level ${whereFound(t.n)}`}</span>
-        </li>`;
+        return `<li class="trick-slot ${got ? 'found' : ''}"><span class="ts-n">${got ? t.n : '?'}</span><span class="ts-name">${got ? esc(t.name) : `Found in level ${whereFound(t.n)}`}</span></li>`;
       }).join('')}
     </ul>
-    ${badge({})}
-  </section>`;
+    ${badge({})}`;
+}
 
-  const partner = `
-  <section class="section partner-card" aria-labelledby="pa-title">
-    <div>
-      <h2 id="pa-title" class="h2">Share your week</h2>
-      <p>Send one person you trust a short message with your numbers. You talk outside the app. Nothing about them is stored here.</p>
-      <blockquote class="share-preview" id="share-text">${esc(checkinMessage())}</blockquote>
-      ${badge({})}
-    </div>
-    <div class="share-actions">
+export function shareSheet() {
+  return `<h2 id="share-title" class="h2">Share your week</h2>
+    <p>Send one person you trust a short message with your numbers. You talk outside the app. Nothing about them is stored here.</p>
+    <blockquote class="share-preview">${esc(checkinMessage())}</blockquote>
+    ${badge({})}
+    <div class="tm-buttons" style="margin-top:1rem">
       <button type="button" class="btn btn-gold" data-act="share">Share…</button>
       <button type="button" class="btn btn-ghost" data-act="copy">Copy message</button>
-    </div>
-  </section>`;
-
-  return `<div class="view view-journey">
-    <header class="page-head"><div class="container">
-      <p class="eyebrow">Your progress</p>
-      <h1 class="display">Journey</h1>
-      <p class="banner-lead">What you have done so far. Success is what you do away from the screen.</p>
-    </div></header>
-    <div class="container">${stats}${levels}${tricks}${partner}</div>
-  </div>`;
+    </div>`;
 }
 
 let confirmDelete = false;
 export function setConfirmDelete(v) { confirmDelete = v; }
 
 export function settingsView() {
-  return `<div class="view view-settings">
-    <header class="page-head"><div class="container narrow">
-      <p class="eyebrow">Settings</p>
-      <h1 class="display">Your data</h1>
-      <p class="banner-lead">Everything stays on this device. Nothing is sent anywhere.</p>
-    </div></header>
-    <div class="container narrow">
-      <section class="panel" aria-labelledby="d-title">
-        <h2 id="d-title" class="h3">Export or delete</h2>
-        <div class="tm-buttons">
-          <button type="button" class="btn btn-ghost" data-act="export">Export my data</button>
-          ${confirmDelete ? '' : '<button type="button" class="btn btn-ghost danger" data-act="delete-ask">Delete my data</button>'}
-        </div>
-        ${confirmDelete ? `<div class="confirm" role="alert">
-          <p><strong>Delete everything Steward has saved on this device?</strong> This cannot be undone.</p>
-          <div class="tm-buttons"><button type="button" class="btn btn-gold" data-act="delete-yes">Yes, delete it</button><button type="button" class="btn btn-ghost" data-act="delete-no">Cancel</button></div>
-        </div>` : ''}
-      </section>
-      <section class="panel" aria-labelledby="a-title">
-        <h2 id="a-title" class="h3">About the content</h2>
-        <p>Steward ${esc(C.version)} · ${esc(C.date)}. ${esc(C.status)}</p>
-        <p>Quran text is the Sahih International translation. Hadith text is from sunnah.com. Where wording has not been checked, the app shows the reference and "Text pending".</p>
-        <p class="meta">Videos are links to the creator's page or the site that hosts them. Nothing is copied. Fonts: Fraunces and Inter (SIL Open Font License).</p>
-        ${badge({})}
-      </section>
-    </div>
+  return `<div class="view view-settings fit">
+    <header class="page-bar">
+      <div><p class="eyebrow">Settings</p><h1 class="h1 page-title">Your data</h1></div>
+    </header>
+    <section class="panel" aria-labelledby="d-title">
+      <h2 id="d-title" class="h3">Export or delete</h2>
+      <p class="muted">Everything stays on this device. Nothing is sent anywhere.</p>
+      <div class="tm-buttons">
+        <button type="button" class="btn btn-ghost" data-act="export">Export my data</button>
+        ${confirmDelete ? '' : '<button type="button" class="btn btn-ghost danger" data-act="delete-ask">Delete my data</button>'}
+      </div>
+      ${confirmDelete ? `<div class="confirm" role="alert">
+        <p><strong>Delete everything Steward has saved on this device?</strong> This cannot be undone.</p>
+        <div class="tm-buttons"><button type="button" class="btn btn-gold" data-act="delete-yes">Yes, delete it</button><button type="button" class="btn btn-ghost" data-act="delete-no">Cancel</button></div>
+      </div>` : ''}
+    </section>
+    <section class="panel" aria-labelledby="a-title">
+      <h2 id="a-title" class="h3">About the content</h2>
+      <p>Steward ${esc(C.version)} · ${esc(C.date)}. ${esc(C.status)}</p>
+      <p class="meta">Quran text: Sahih International. Hadith text: sunnah.com. Unchecked wording shows "Text pending". Videos are links to the page that hosts them. Fonts: Fraunces and Inter (SIL Open Font License).</p>
+      ${badge({})}
+    </section>
   </div>`;
 }

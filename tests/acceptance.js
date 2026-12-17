@@ -102,7 +102,7 @@ async function playLevel(page, n, missionValue) {
     }
     await page.click('[data-act="delete-ask"]');
     await page.click('[data-act="delete-yes"]');
-    await page.waitForSelector('.hero');
+    await page.waitForSelector('.play-card');
     const after = await page.evaluate(() => window.__steward.state());
     check(9, 'Export my data and Delete my data both work',
       exportOk && Object.keys(after.levels).length === 0 && !after.firstActionDone && !ttfaShown,
@@ -249,7 +249,7 @@ async function playLevel(page, n, missionValue) {
       await page.goto(BASE + r); await page.waitForSelector('h1');
       // Quran and hadith text is excluded: 91:10 says "he has failed who instills it".
       const t = (await page.evaluate(() => { const c = document.getElementById('app').cloneNode(true); c.querySelectorAll('.quote, .meta').forEach(q => q.remove()); return c.innerText; }))
-        .replace('This is a count, not a streak. A missed day takes nothing away.', '');
+        .replace('A count, not a streak. A missed day takes nothing away.', '');
       const m = t.match(GUILT);
       if (m) found.push(`${r}: ${m[0]}`);
     }
@@ -290,11 +290,11 @@ async function playLevel(page, n, missionValue) {
     await tabTo(() => document.activeElement.textContent.includes('Level 2:')); await page.keyboard.press('Enter');
     await page.waitForSelector('.intro'); steps.push('next level');
     await page.keyboard.press('Escape'); await page.waitForSelector('.map'); steps.push('Escape to the map');
-    for (const [nav, title] of [['practice', 'The prayer ladder'], ['journey', 'Journey'], ['settings', 'Your data'], ['worlds', null]]) {
+    for (const [nav, title] of [['practice', 'Where are you today?'], ['journey', 'Journey'], ['settings', 'Your data'], ['worlds', null]]) {
       await tabTo(new Function(`return document.activeElement.dataset.nav === '${nav}'`));
       await page.keyboard.press('Enter');
       if (title) await h1Is(page, title).catch(() => { ok = false; firstFail = firstFail || nav; });
-      else await page.waitForSelector('.hero');
+      else await page.waitForSelector('.play-card');
       steps.push(nav);
     }
     await page.goto(BASE + '#/practice'); await page.waitForSelector('h1');
@@ -302,6 +302,8 @@ async function playLevel(page, n, missionValue) {
     await page.waitForSelector('.today-mission');
     await tabTo(() => document.activeElement.dataset.act === 'practice'); await page.keyboard.press('Enter');
     await page.waitForSelector('#flash'); steps.push('practice check-in');
+    await page.keyboard.press('Escape'); // closes the result sheet
+    await page.waitForFunction(() => !document.querySelector('dialog[open]'));
     const btnOutline = await page.evaluate(() => { const b = document.querySelector('[data-act="practice"]'); b.focus(); return getComputedStyle(b).outlineStyle; });
     if (btnOutline === 'none') ok = false;
     if (!ok) console.log('keyboard failed at', firstFail);
@@ -310,36 +312,48 @@ async function playLevel(page, n, missionValue) {
     await ctx.close();
   }
 
-  // ---------- 12: three widths ----------
+  // ---------- 12, 13: layout at several sizes, and which screens fit without scrolling ----------
   {
     const overflow = [];
+    const fitRows = [];
+    let mustFitOk = true;
     let count = 0;
-    for (const w of [360, 768, 1280]) {
-      const ctx = await browser.newContext({ viewport: { width: w, height: w === 360 ? 780 : w === 768 ? 1024 : 860 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
+    const SIZES = [[360, 640], [390, 844], [768, 1024], [1280, 800]];
+    for (const [w, h] of SIZES) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
       const page = await ctx.newPage();
       await page.goto(BASE);
       await page.evaluate(() => {
         const t = new Date().toISOString();
-        localStorage.setItem('steward.v2', JSON.stringify({ version: 2, firstOpen: t, firstActionDone: t, seenIntro: true, rung: 2, rungHistory: [],
+        localStorage.setItem('steward.v2', JSON.stringify({ version: 2, firstOpen: t, firstActionDone: t, rung: 2, rungHistory: [],
           practice: [{ ts: new Date(Date.now() - 864e5).toISOString(), rung: 2, done: 'yes' }, { ts: new Date(Date.now() - 3 * 864e5).toISOString(), rung: 2, done: 'partly' }],
           levels: { 1: { story: true, verses: true, mission: 'done', completedAt: t }, 2: { story: true, verses: true, mission: 'done', completedAt: t }, 3: { story: true } } }));
       });
       await page.reload();
-      const shots = { home: '#/', world: '#/world/myself', 'level-intro': '#/level/3', 'level-story': '#/level/3/1', 'level-trick': '#/level/2/3', 'level-codex': '#/level/2/4', 'level-mission': '#/level/3/4', 'level-complete': '#/level/2/done', practice: '#/practice', journey: '#/journey', settings: '#/settings' };
+      const shots = { home: '#/', world: '#/world/myself', 'level-intro': '#/level/3', 'level-story': '#/level/3/1', 'level-verses': '#/level/2/2', 'level-trick': '#/level/2/3', 'level-codex': '#/level/2/4', 'level-mission': '#/level/3/4', 'level-complete': '#/level/2/done', practice: '#/practice', journey: '#/journey', settings: '#/settings' };
+      const fit = [];
       for (const [name, r] of Object.entries(shots)) {
         await page.goto(BASE + r);
         await page.waitForSelector('h1');
         await page.evaluate(() => document.fonts.ready);
-        await page.waitForTimeout(250);
-        const ow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-        if (ow > 0) overflow.push(`${name}@${w}: ${ow}px`);
-        await page.screenshot({ path: path.join(SHOTS, `${name}-${w}.png`) });
-        count++;
+        await page.waitForTimeout(200);
+        const m = await page.evaluate(() => {
+          const sc = document.querySelector('.stage') || document.getElementById('app');
+          return { y: sc.scrollHeight - sc.clientHeight, x: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+        });
+        if (m.x > 0) overflow.push(`${name}@${w}: ${m.x}px`);
+        fit.push(m.y > 1 ? `${name} +${m.y}px` : null);
+        // Every screen except Settings must fit from a standard phone up.
+        if (m.y > 1 && w >= 390 && name !== 'settings') mustFitOk = false;
+        if (w !== 360) { await page.screenshot({ path: path.join(SHOTS, `${name}-${w}.png`) }); count++; }
       }
+      const scrolls = fit.filter(Boolean);
+      fitRows.push(`${w}×${h}: ${scrolls.length ? 'scrolls a little on ' + scrolls.join(', ') : 'every screen fits'}`);
       await ctx.close();
     }
-    check(12, 'Layout fine at 360, 768 and 1280 px (no sideways scroll); screenshots taken', !overflow.length,
+    check(12, 'Layout fine at 360, 390, 768 and 1280 px wide (no sideways scroll); screenshots taken', !overflow.length,
       `Sideways overflow: ${overflow.length ? overflow.join(', ') : 'none'}. ${count + 1} screenshots in tests/screenshots/.`);
+    check(13, 'Screens fit without scrolling on a standard phone, a tablet and a laptop', mustFitOk, fitRows.join('. ') + '.');
   }
 
   await browser.close();
