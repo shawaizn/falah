@@ -1,6 +1,7 @@
 import { store } from '../store.js';
 import { C, esc, badge, textItem, mediaCard, minutesFor } from '../ui.js';
 import { emblem, lantern, arrowIcon, sparks, checkIcon } from '../art.js';
+import { levelScene } from '../levelart.js';
 
 export function stepsFor(sc) {
   const steps = [
@@ -49,7 +50,7 @@ export function levelView(nStr, stepStr) {
   let body = '';
   switch (step.key) {
     case 'intro': body = introStep(n, sc); break;
-    case 'story': body = storyStep(sc); break;
+    case 'story': body = storyStep(n, sc); break;
     case 'verses': body = versesStep(sc); break;
     case 'trick': body = trickStep(sc); break;
     case 'codex': body = codexStep(n, sc); break;
@@ -77,7 +78,11 @@ export function levelView(nStr, stepStr) {
 
 function introStep(n, sc) {
   return `<section class="intro" aria-labelledby="intro-title">
-    <div class="intro-emblem">${emblem(n, 168)}</div>
+    <div class="intro-hero">
+      ${levelScene(n)}
+      <span class="intro-hero-shade" aria-hidden="true"></span>
+      <div class="intro-emblem">${emblem(n, 112)}</div>
+    </div>
     <p class="eyebrow">Level ${n} · ${minutesFor(sc)} min</p>
     <h1 id="intro-title" class="display">${esc(sc.title)}</h1>
     <p class="intro-trains"><span class="chip">Trains</span> ${esc(sc.trains)}${sc.trainsNote ? `. <span class="muted">${esc(sc.trainsNote)}</span>` : ''}</p>
@@ -90,11 +95,12 @@ function introStep(n, sc) {
   </section>`;
 }
 
-function storyStep(sc) {
+function storyStep(n, sc) {
   return `<section class="reading" aria-labelledby="story-title">
     <p class="eyebrow">The story</p>
     <h1 id="story-title" class="h1 visually-hidden">The story</h1>
-    <article class="parchment">
+    <div class="story-banner">${levelScene(n)}</div>
+    <article class="parchment with-banner">
       <p class="story drop" dir="auto">${esc(sc.story)}</p>
       <p class="meta">In plain words, only what the verses say. ${badge({})}</p>
     </article>
@@ -196,7 +202,7 @@ function completeView(n, sc) {
   const next = n < 9 ? C.SCENES[n] : null;
   const conf = C.REWARD.confirmation;
   return `<div class="view view-complete" data-level="${n}">
-    <div class="stage-bg" aria-hidden="true"><span class="orb o1"></span><span class="orb o2"></span></div>
+    <div class="stage-bg" aria-hidden="true"><div class="stage-scene">${levelScene(n)}</div><span class="orb o1"></span><span class="orb o2"></span></div>
     <main class="complete" id="stage" tabindex="-1" aria-labelledby="complete-title">
       <div class="complete-burst" aria-hidden="true">${sparks(18)}</div>
       <div class="complete-emblem">${emblem(n, 148)}</div>

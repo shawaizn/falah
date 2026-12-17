@@ -1,6 +1,6 @@
 /* Steward service worker: cache the whole app on first load, then serve it offline.
    It only ever fetches the app's own files. Raise CACHE when any file changes. */
-const CACHE = 'steward-v2';
+const CACHE = 'steward-v3';
 const FILES = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const FILES = [
   './js/store.js',
   './js/ui.js',
   './js/art.js',
+  './js/levelart.js',
   './js/views/home.js',
   './js/views/world.js',
   './js/views/level.js',
