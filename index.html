@@ -4,39 +4,56 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steward</title>
-  <meta name="description" content="Turn what you learn into one thing you do today. Everything stays on your device.">
-  <meta name="theme-color" content="#1f5c45">
+  <meta name="description" content="Short levels built on the Quran and hadith. Each one ends with one thing to do today.">
+  <meta name="theme-color" content="#0b0d26">
+  <meta name="color-scheme" content="dark">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Steward">
+  <link rel="preload" href="fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <a class="skip" href="#main">Skip to content</a>
+  <a class="skip" href="#app">Skip to content</a>
 
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="#today">Steward</a>
-      <a class="topbar-link" href="#settings" id="settings-link">Settings</a>
+      <a class="brand" href="#/" aria-label="Steward, home">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <defs><linearGradient id="bm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe2a0"/><stop offset="1" stop-color="#e6a23c"/></linearGradient></defs>
+          <path d="M16 2 L28 9 V23 L16 30 L4 23 V9Z" fill="none" stroke="url(#bm)" stroke-width="2.2" stroke-linejoin="round"/>
+          <path d="M16 9 C 12 13 12 17 16 23 C 20 17 20 13 16 9Z" fill="url(#bm)"/>
+        </svg>
+        <span class="brand-word">Steward</span>
+      </a>
+      <nav class="mainnav" aria-label="Main">
+        <a href="#/" data-nav="worlds">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 18 L9 9 L13 14 L16 10 L21 18Z" fill="currentColor"/><circle cx="17" cy="6" r="2" fill="currentColor"/></svg>
+          <span>Worlds</span></a>
+        <a href="#/practice" data-nav="practice">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 21 V9 a6 6 0 0 1 12 0 V21" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8 17 H16 M8 13 H16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <span>Practice</span></a>
+        <a href="#/journey" data-nav="journey">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20 V12 M10 20 V6 M16 20 V10 M22 20 H2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+          <span>Journey</span></a>
+        <a href="#/settings" data-nav="settings" class="nav-settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 2.5 V5.5 M12 18.5 V21.5 M2.5 12 H5.5 M18.5 12 H21.5 M5.3 5.3 L7.4 7.4 M16.6 16.6 L18.7 18.7 M5.3 18.7 L7.4 16.6 M16.6 7.4 L18.7 5.3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <span>Settings</span></a>
+      </nav>
     </div>
   </header>
 
-  <main id="main" tabindex="-1">
-    <noscript><p class="wrap">Steward needs JavaScript to run.</p></noscript>
-  </main>
-
-  <nav class="tabs" aria-label="Main">
-    <a href="#today" data-tab="today">Today</a>
-    <a href="#library" data-tab="library">Library</a>
-    <a href="#partner" data-tab="partner">Partner</a>
-    <a href="#diary" data-tab="diary">Diary</a>
-  </nav>
+  <div id="app" tabindex="-1">
+    <noscript><p style="padding:2rem">Steward needs JavaScript to run.</p></noscript>
+  </div>
 
   <div id="live" class="visually-hidden" aria-live="polite"></div>
 
   <script src="content.js"></script>
-  <script src="app.js"></script>
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>

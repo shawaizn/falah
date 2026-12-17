@@ -1,18 +1,33 @@
 {
   "name": "Steward",
   "short_name": "Steward",
-  "description": "Turn what you learn into one thing you do today. Everything stays on your device.",
-  "start_url": "./index.html#today",
+  "description": "Short levels built on the Quran and hadith. Each one ends with one thing to do today.",
+  "start_url": "./index.html#/",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#fbfaf7",
-  "theme_color": "#1f5c45",
+  "background_color": "#0b0d26",
+  "theme_color": "#0b0d26",
   "lang": "en",
   "dir": "ltr",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

@@ -1,12 +1,22 @@
-/* Steward service worker: cache the app on first load, then serve it offline.
-   It never fetches anything except the app's own files. */
-const CACHE = 'steward-v1';
+/* Steward service worker: cache the whole app on first load, then serve it offline.
+   It only ever fetches the app's own files. Raise CACHE when any file changes. */
+const CACHE = 'steward-v2';
 const FILES = [
   './',
   './index.html',
   './styles.css',
-  './app.js',
   './content.js',
+  './js/main.js',
+  './js/store.js',
+  './js/ui.js',
+  './js/art.js',
+  './js/views/home.js',
+  './js/views/world.js',
+  './js/views/level.js',
+  './js/views/practice.js',
+  './js/views/journey.js',
+  './fonts/fraunces-latin.woff2',
+  './fonts/inter-latin.woff2',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -14,36 +24,28 @@ const FILES = [
   './icons/apple-touch-icon.png'
 ];
 
-self.addEventListener('install', function (event) {
-  event.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 
-self.addEventListener('activate', function (event) {
+self.addEventListener('activate', event => {
   event.waitUntil(
-    caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
-    }).then(function () { return self.clients.claim(); })
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
 
-self.addEventListener('fetch', function (event) {
+self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return; // external links are opened by the user, not fetched here
+  if (url.origin !== self.location.origin) return; // links out are opened by the user, never fetched here
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then(function (hit) {
+    caches.match(req, { ignoreSearch: true }).then(hit => {
       if (hit) return hit;
       if (req.mode === 'navigate') return caches.match('./index.html');
       return fetch(req);
     })
   );
-});
-
-self.addEventListener('notificationclick', function (event) {
-  event.notification.close();
-  event.waitUntil(self.clients.matchAll({ type: 'window' }).then(function (list) {
-    if (list.length) return list[0].focus();
-    return self.clients.openWindow('./index.html#today');
-  }));
 });

@@ -1,24 +1,38 @@
 # Steward
 
-A quiet web app that installs on a phone. Module 1: the story of Adam and Shaytan (the skill of self-control).
+A web app that installs on a phone. It works like a game: worlds, then levels inside each world. Each level is a short lesson built on the Quran and hadith, and it ends with one mission to do in the real world.
 
-Plain HTML, CSS and JavaScript. No framework, no build step, no backend, no accounts, no analytics. All data stays on the device in `localStorage`. After the first load it works offline and makes no network requests.
+World 3, "Myself", holds Module 1: the story of Adam and Shaytan (the skill of self-control), as 9 levels plus the daily prayer practice. The other worlds show "Coming soon".
 
-Status: draft content. Nothing has been reviewed by a scholar yet, and the app says so.
+Plain HTML, CSS and JavaScript (ES modules). No framework, no build step, no backend, no accounts, no analytics, and nothing to type. All progress stays on the device in `localStorage`. After the first load it works offline and makes no network requests. The fonts are stored in the app.
 
-## Files
+Status: draft content. Nothing has been reviewed by a scholar yet, and the app says so on every item.
+
+## How it is built
 
 | File | What it is |
 |---|---|
-| `index.html` | The page shell and the four tabs |
-| `styles.css` | All styles |
-| `app.js` | The app: screens, plan cards, ladder, diary, partner messages, reminders, export and delete |
+| `index.html` | The page shell and the navigation |
+| `styles.css` | The whole design system: colours, type, components, animations |
 | `content.js` | `Steward content.md` turned into data. Every item keeps its status tag |
+| `js/main.js` | Router, events, start-up |
+| `js/store.js` | Progress on the device: levels, lanterns, prayer rung, practice days, export and delete |
+| `js/art.js` | All artwork, drawn in SVG (world scenes, level emblems, lanterns). Abstract only: no people are drawn |
+| `js/ui.js` | Shared pieces: verse cards, video cards, badges |
+| `js/views/` | One file per screen: `home`, `world` (level map), `level`, `practice`, `journey` (and settings) |
+| `fonts/` | Fraunces and Inter, served locally (SIL Open Font License) |
 | `manifest.json`, `sw.js`, `icons/` | Install to home screen and offline use |
-| `Steward content.md` | The source content file (v0.1) |
-| `tests/acceptance.js` | The 12 acceptance tests (Playwright) |
+| `tests/acceptance.js` | The acceptance tests (Playwright) |
 
-To change religious content, edit `content.js`. An item shows "Awaiting scholar review" until it has `reviewed: true`. An item with status `to-verify`, or with no text, shows its reference and "Text pending".
+### How a level works
+
+Intro → Story → Verses → Trick (levels 2, 4, 7) or Insight (levels 5, 8) → Go deeper → Mission → Level complete.
+
+Each level lights up to three lanterns: one for the story, one for the verses, and one when the mission is done. Finishing a level opens the next.
+
+### Changing the content
+
+Edit `content.js`. An item shows "Awaiting scholar review" until it has `reviewed: true`. An item with status `to-verify`, or with no text, shows its reference and "Text pending".
 
 ## Run it locally
 
@@ -67,4 +81,4 @@ It is a static site. Any static host works.
 2. Drag this folder onto the page.
 3. Netlify gives you an `https` address straight away.
 
-When you change a file, bump the cache name in `sw.js` (`steward-v1` → `steward-v2`) so phones that already installed the app pick up the new version.
+When you change a file, raise the cache name in `sw.js` (for example `steward-v2` → `steward-v3`) so phones that already installed the app pick up the new version.
