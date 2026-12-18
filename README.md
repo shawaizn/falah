@@ -1,56 +1,72 @@
-# Steward
+# Steward: the book
 
-A web app that installs on a phone. It works like a game: worlds, then levels inside each world. Each level is a short lesson built on the Quran and hadith, and it ends with one mission to do in the real world.
+A book that reads in the browser and installs on a phone like an app. It works offline, keeps your place, and lets you bookmark, highlight, add notes and search. All of that stays on your device.
 
-World 3, "Myself", holds Module 1: the story of Adam and Shaytan (the skill of self-control), as 9 levels plus the daily prayer practice. The other worlds show "Coming soon".
+The text in it now is **sample content** taken from the Steward Module 1 draft (the story of Adam and Shaytan). Replace it with the real text whenever it is ready. The reader does not need to change.
 
-Plain HTML, CSS and JavaScript (ES modules). No framework, no build step, no backend, no accounts, no analytics, and nothing to type. All progress stays on the device in `localStorage`. After the first load it works offline and makes no network requests. The fonts are stored in the app.
+Plain HTML, CSS and JavaScript (ES modules). No framework, no build step, no server code, no accounts, no analytics.
 
-Status: draft content. Nothing has been reviewed by a scholar yet, and the app says so on every item.
+## What the reader does
 
-## How it is built
+- **Cover** with "Start reading" or "Continue reading" from where you stopped.
+- **Pages or scroll.** Pages turn with a tap on the left or right of the page, a swipe, the arrow keys, Page Up and Page Down, or the buttons. On wide screens it shows two pages side by side. A slider moves through the chapter.
+- **Contents** by part, with reading time and "Read" marks. **Bookmarks** (the ribbon). **Highlights** in four colours, each with an optional **note**. Export them as text.
+- **Search** the whole book; results jump to the page and mark the words.
+- **Footnotes** open in a small pop-up.
+- **Reading settings:** theme (Paper, Sepia, Dusk, Night), font (Literata, Fraunces, Atkinson Hyperlegible, Inter), text size, line spacing, margins, pages or scroll, two-page spread, justified text.
+- Shows the page, time left in the chapter, and progress through the book.
+- Works offline after the first visit; installable to the home screen.
+- Keyboard and screen reader friendly; respects "reduce motion".
 
-| File | What it is |
+## Where the book lives
+
+```
+book/
+  book.json          the list of sections in reading order, plus title, author, cover
+  front/             title page, copyright, introduction
+  chapters/          ch01.html … ch10.html
+  back/              appendices and the note on sources
+css/book.css         how the text looks (shared with the EPUB later)
+```
+
+Each section is its own complete XHTML file, which is exactly what goes inside an EPUB.
+
+### Adding or changing content
+
+1. Edit the chapter file, or copy one to make a new chapter.
+2. Add or reorder it in `book/book.json`: `id`, `file`, `title`, `label` ("Chapter 11"), `type` (`front`, `chapter`, `appendix`, `back`), `toc` (show in contents), and optional `part`.
+3. Add the new file's path to the `FILES` list in `sw.js` and raise the `CACHE` name (for example `steward-book-v1` → `v2`) so installed copies update.
+
+Building blocks you can use in a chapter (all plain HTML, styled by `css/book.css`):
+
+| Block | Markup |
 |---|---|
-| `index.html` | The page shell and the navigation |
-| `styles.css` | The whole design system: colours, type, components, animations |
-| `content.js` | `Steward content.md` turned into data. Every item keeps its status tag |
-| `js/main.js` | Router, events, start-up |
-| `js/store.js` | Progress on the device: levels, lanterns, prayer rung, practice days, export and delete |
-| `js/art.js` | All artwork, drawn in SVG (world scenes, level emblems, lanterns). Abstract only: no people are drawn |
-| `js/ui.js` | Shared pieces: verse cards, video cards, badges |
-| `js/sheet.js` | The slide-up panel and the swipeable card decks |
-| `js/levelart.js` | One illustrated scene per level |
-| `js/views/` | One file per screen: `home`, `world` (level map), `level`, `practice`, `journey` (and settings) |
-| `fonts/` | Fraunces and Inter, served locally (SIL Open Font License) |
-| `manifest.json`, `sw.js`, `icons/` | Install to home screen and offline use |
-| `tests/acceptance.js` | The acceptance tests (Playwright) |
+| Chapter heading | `<header class="chapter-head"><p class="chapter-label">Chapter 3</p><h1 class="chapter-title">…</h1></header>` |
+| Chapter art | `<figure class="opener" data-scene="3" role="presentation"></figure>` (scenes 1–9, drawn by the reader) |
+| Drop cap | `<p class="dropcap">…</p>` |
+| Verse or hadith | `<blockquote class="verse"><p>…</p><footer><cite>Quran 7:23</cite> · Sahih International</footer></blockquote>` |
+| Unchecked wording | `<blockquote class="verse pending"><p class="pending-text">Text pending</p><footer><cite>Quran 2:30</cite></footer></blockquote>` |
+| Review mark | `<span class="review">Awaiting scholar review</span>` |
+| Highlighted idea | `<aside class="trick">…</aside>` or `<aside class="insight">…</aside>` |
+| Action box | `<aside class="mission"><p class="box-label">Your mission</p><p class="mission-text">…</p></aside>` |
+| Questions | `<aside class="reflect"><p class="box-label">Reflect</p><ul>…</ul></aside>` |
+| Footnote | `<a class="noteref" epub:type="noteref" href="#ch03-n1">1</a>` and, at the end, `<aside class="footnote" epub:type="footnote" id="ch03-n1">…</aside>` inside `<section class="footnotes">` |
 
-### One screen per view
+Keep the files well-formed XML (close every tag, write `&amp;` for &), so they stay valid for EPUB.
 
-Each view is built to fit the screen with no scrolling on a standard phone (390×844), a tablet and a laptop. Longer content moves sideways instead: the level map scrolls left and right, and verses, tricks and "Go deeper" are card decks you swipe (or step through with the arrow keys and the Next button). Background detail opens in a panel that slides up: "About this module", the full ladder, the seven tricks, and "Share your week". On very small phones (360×640) a few screens scroll a little rather than shrink the text further. `tests/acceptance.js` test 13 reports exactly which.
+## Turning it into an EPUB later
 
-### How a level works
-
-Intro → Story → Verses → Trick (levels 2, 4, 7) or Insight (levels 5, 8) → Go deeper → Mission → Level complete.
-
-Each level lights up to three lanterns: one for the story, one for the verses, and one when the mission is done. Finishing a level opens the next.
-
-### Changing the content
-
-Edit `content.js`. An item shows "Awaiting scholar review" until it has `reviewed: true`. An item with status `to-verify`, or with no text, shows its reference and "Text pending".
+The content is already in EPUB's own format: XHTML chapters, one stylesheet, a reading order and metadata in `book.json`. An EPUB is a zip of these files plus three small generated ones (`mimetype`, `META-INF/container.xml`, and a package file listing the chapters and contents). That is a short script, and the chapters themselves do not change. Before converting, put a real identifier (ISBN or UUID) in `book.json` and make a cover image.
 
 ## Run it locally
 
-A service worker needs a real web server, so opening the file directly will not work. From this folder:
+A service worker needs a real web server, so opening the file directly will not work:
 
 ```bash
 python3 -m http.server 8080
 ```
 
-Then open http://localhost:8080 in a browser.
-
-To test it on your phone on the same Wi-Fi, open `http://<your computer's IP>:8080`. Phones only allow installing over `https` (or `localhost`), so to test install use one of the hosting options below.
+Then open http://localhost:8080.
 
 ## Run the tests
 
@@ -68,23 +84,12 @@ npx playwright install chromium
 node tests/acceptance.js
 ```
 
-Screenshots are saved to `tests/screenshots/`.
+The 18 acceptance tests cover reading, page turning (keys, taps, swipes), contents, bookmarks, highlights and notes, search, footnotes, settings, resuming, export and delete, the content rules, offline use, installing, keyboard-only use and layout on phones, a tablet and laptops. Screenshots go to `tests/screenshots/`.
 
 ## Put it online
 
-It is a static site. Any static host works.
+It is a static site. On GitHub Pages: Settings → Pages → Deploy from a branch → choose the branch and `/ (root)`. On Netlify: drag the folder onto app.netlify.com → Add new site → Deploy manually.
 
-**GitHub Pages**
+## Licences
 
-1. Push this folder to a GitHub repository.
-2. In the repository, go to Settings → Pages.
-3. Under "Build and deployment", choose "Deploy from a branch", pick the branch and the `/ (root)` folder, and save.
-4. The site appears at `https://<user>.github.io/<repository>/` after a minute or two.
-
-**Netlify**
-
-1. Go to app.netlify.com → Add new site → Deploy manually.
-2. Drag this folder onto the page.
-3. Netlify gives you an `https` address straight away.
-
-When you change a file, raise the cache name in `sw.js` (for example `steward-v2` → `steward-v3`) so phones that already installed the app pick up the new version.
+Fonts (Fraunces, Inter, Literata, Atkinson Hyperlegible) are under the SIL Open Font License; see `fonts/OFL.txt`. Artwork is original SVG.

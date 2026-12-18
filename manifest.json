@@ -1,11 +1,11 @@
 {
   "name": "Steward",
   "short_name": "Steward",
-  "description": "Short levels built on the Quran and hadith. Each one ends with one thing to do today.",
+  "description": "Steward: the story of Adam and Shaytan, and the skill of self-control. A book that works offline.",
   "start_url": "./index.html#/",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#0b0d26",
   "theme_color": "#0b0d26",
   "lang": "en",
@@ -29,5 +29,9 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "categories": [
+    "books",
+    "education"
   ]
 }

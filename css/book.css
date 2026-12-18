@@ -1,0 +1,136 @@
+/*
+  Steward · book typography
+  Styles the chapter files themselves. Written to work both inside the reading app
+  and, later, inside an EPUB: plain selectors, no layout tricks, sensible fallbacks.
+  The reading app sets the --b-* variables for themes and sizes.
+*/
+
+.book {
+  --b-ink: #2a2433;
+  --b-ink-soft: #5d5566;
+  --b-accent: #9a5a0e;
+  --b-accent-soft: rgba(176, 112, 20, .12);
+  --b-rule: rgba(60, 40, 20, .16);
+  --b-box: rgba(120, 90, 40, .07);
+  --b-trick: #b03a2a;
+  --b-trick-soft: rgba(200, 70, 50, .08);
+  --b-insight: #5b4bc4;
+  --b-insight-soft: rgba(91, 75, 196, .08);
+  --b-reply: #1f7a5a;
+  --b-font: "Literata", Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --b-head: "Fraunces", Georgia, serif;
+  --b-ui: "Inter", system-ui, sans-serif;
+  --b-size: 1.125rem;
+  --b-leading: 1.65;
+  color: var(--b-ink);
+  font-family: var(--b-font);
+  font-size: var(--b-size);
+  line-height: var(--b-leading);
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  text-rendering: optimizeLegibility;
+  font-kerning: normal;
+  font-variant-ligatures: common-ligatures;
+}
+.book.justify p { text-align: justify; }
+
+.book p { margin: 0 0 .9em; orphans: 2; widows: 2; }
+.book a { color: var(--b-accent); text-underline-offset: .18em; }
+.book h1, .book h2, .book h3 { font-family: var(--b-head); line-height: 1.2; break-after: avoid; page-break-after: avoid; hyphens: manual; }
+.book h2 { font-size: 1.3em; margin: 1.8em 0 .6em; font-weight: 700; }
+.book h3 { font-size: 1.08em; margin: 1.4em 0 .5em; font-weight: 700; }
+.book ul, .book ol { padding-left: 1.4em; margin: 0 0 1em; }
+.book li { margin-bottom: .3em; }
+
+/* ---- Chapter opening ---- */
+.book .chapter-head { margin: 0 0 1.2em; text-align: center; break-inside: avoid; }
+.book .chapter-label { font-family: var(--b-ui); font-size: .72em; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--b-accent); margin: 0 0 .5em; text-align: center; }
+.book .chapter-title { font-size: 2em; font-weight: 800; margin: 0 0 .4em; letter-spacing: -.01em; text-wrap: balance; }
+.book .chapter-trains { font-family: var(--b-ui); font-size: .8em; color: var(--b-ink-soft); text-align: center; }
+.book .tag { display: inline-block; font-size: .8em; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; padding: .15em .55em; border: 1px solid var(--b-rule); border-radius: 99px; margin-right: .3em; }
+.book .opener { margin: 0 0 1.4em; break-inside: avoid; }
+.book .opener:empty { display: none; }
+
+.book .dropcap::first-letter { float: left; font-family: var(--b-head); font-weight: 800; font-size: 3.4em; line-height: .82; padding: .06em .1em 0 0; color: var(--b-accent); }
+.book .story { font-size: 1.08em; }
+
+/* ---- Status marks ---- */
+.book .review {
+  display: inline-block;
+  font-family: var(--b-ui); font-size: .62em; font-weight: 700; letter-spacing: .03em;
+  color: var(--b-accent); background: var(--b-accent-soft);
+  border: 1px solid currentColor; border-radius: 99px;
+  padding: .05em .6em; white-space: nowrap; vertical-align: .15em;
+  text-indent: 0; line-height: 1.6;
+}
+.book .review-line { font-family: var(--b-ui); font-size: .78em; color: var(--b-ink-soft); }
+.book .pending-text { font-style: italic; color: var(--b-ink-soft); margin: 0; }
+.book .placeholder { font-family: var(--b-ui); font-size: .85em; color: var(--b-ink-soft); background: var(--b-box); border: 1px dashed var(--b-rule); padding: .6em .8em; border-radius: 8px; }
+.book .about { font-family: var(--b-ui); font-size: .8em; color: var(--b-ink-soft); margin: .3em 0 0; }
+
+/* ---- Verses and quotes ---- */
+.book blockquote { margin: 0 0 1.1em; }
+.book .verse { padding: .1em 0 .1em 1em; border-left: 3px solid var(--b-accent); break-inside: avoid; }
+.book .verse p { font-style: italic; margin-bottom: .35em; }
+.book .verse.kind-hadith { border-left-color: var(--b-insight); }
+.book .verse.pending { border-left-style: dashed; }
+.book .verse footer { font-family: var(--b-ui); font-size: .72em; color: var(--b-ink-soft); }
+.book .verse cite { font-style: normal; font-weight: 700; color: var(--b-ink); }
+
+/* ---- Boxes ---- */
+.book aside { break-inside: avoid; }
+.book .note { margin: 0 0 1em; padding: .7em .9em; background: var(--b-box); border-radius: 10px; }
+.book .note p:last-child { margin-bottom: 0; }
+.book .source { font-family: var(--b-ui); font-size: .72em; color: var(--b-ink-soft); margin: .4em 0 0; }
+
+.book .trick, .book .insight { margin: 1.2em 0; padding: .9em 1em; border-radius: 12px; background: var(--b-trick-soft); border: 1px solid rgba(176, 58, 42, .35); }
+.book .insight { background: var(--b-insight-soft); border-color: rgba(91, 75, 196, .35); }
+.book .trick-label { font-family: var(--b-ui); font-size: .7em; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--b-trick); margin: 0 0 .3em; }
+.book .insight .trick-label { color: var(--b-insight); }
+.book .trick-title { margin: 0 0 .4em; font-size: 1.15em; }
+.book .trick blockquote p { font-style: italic; font-size: 1.05em; }
+.book .trick.side .trick-text { font-weight: 600; margin-bottom: .2em; }
+
+.book .mission, .book .reflect, .book .rung { margin: 1.6em 0 1em; padding: 1em 1.1em; border-radius: 14px; border: 2px solid var(--b-accent); background: var(--b-accent-soft); }
+.book .reflect { border: 1px dashed var(--b-rule); background: transparent; }
+.book .box-label { font-family: var(--b-ui); font-size: .7em; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: var(--b-accent); margin: 0 0 .4em; }
+.book .reflect .box-label { color: var(--b-ink-soft); }
+.book .mission-text { font-family: var(--b-head); font-weight: 700; font-size: 1.15em; line-height: 1.35; margin: 0 0 .4em; }
+.book .reflect ul { margin: 0; }
+.book .rung dl { margin: .5em 0 0; font-size: .9em; display: grid; grid-template-columns: auto 1fr; gap: .2em .8em; }
+.book .rung dt { font-family: var(--b-ui); font-weight: 700; font-size: .85em; color: var(--b-ink-soft); }
+.book .rung dd { margin: 0; }
+
+.book .media-list { list-style: none; padding: 0; }
+.book .media-list li { margin: 0 0 .8em; padding-left: .9em; border-left: 2px solid var(--b-rule); font-size: .92em; }
+.book .media-list .creator { font-family: var(--b-ui); font-weight: 700; font-size: .85em; letter-spacing: .02em; }
+
+.book .steps li::marker { color: var(--b-accent); font-weight: 700; }
+
+.book table { width: 100%; border-collapse: collapse; font-size: .85em; margin: 1em 0; }
+.book th, .book td { text-align: left; vertical-align: top; padding: .45em .4em; border-bottom: 1px solid var(--b-rule); }
+.book th { font-family: var(--b-ui); font-size: .85em; }
+
+/* ---- Footnotes ---- */
+.book .noteref { font-family: var(--b-ui); font-size: .65em; font-weight: 700; vertical-align: super; line-height: 0; text-decoration: none; padding: 0 .15em; }
+.book .footnotes { margin-top: 2em; padding-top: .8em; border-top: 1px solid var(--b-rule); font-size: .85em; }
+.book .footnotes-title { font-size: 1em; margin-top: 0; }
+.book .backlink { text-decoration: none; font-weight: 700; }
+
+/* ---- Front matter ---- */
+.book .titlepage { text-align: center; padding-top: 18%; }
+.book .tp-kicker { font-family: var(--b-ui); font-size: .75em; font-weight: 700; letter-spacing: .25em; text-transform: uppercase; color: var(--b-accent); text-align: center; }
+.book .tp-title { font-size: 3.2em; font-weight: 900; margin: .2em 0; }
+.book .tp-subtitle { font-style: italic; font-size: 1.15em; text-align: center; color: var(--b-ink-soft); }
+.book .tp-author { font-family: var(--b-ui); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; font-size: .8em; margin-top: 3em; text-align: center; }
+.book .copyright { font-size: .85em; color: var(--b-ink-soft); padding-top: 20%; }
+
+/* ---- Marks added by the reading app ---- */
+.book mark.hl { color: inherit; background: var(--hl, rgba(255, 213, 79, .45)); border-radius: 2px; cursor: pointer; padding: .04em 0; }
+.book mark.hl[data-color="yellow"] { --hl: rgba(255, 213, 79, .5); }
+.book mark.hl[data-color="green"] { --hl: rgba(102, 214, 160, .42); }
+.book mark.hl[data-color="blue"] { --hl: rgba(110, 170, 255, .4); }
+.book mark.hl[data-color="pink"] { --hl: rgba(255, 128, 170, .38); }
+.book mark.hl.has-note { border-bottom: 2px dotted var(--b-accent); }
+.book mark.search-hit { color: inherit; background: rgba(255, 150, 50, .55); outline: 2px solid rgba(255, 150, 50, .9); border-radius: 2px; animation: hitFlash 1.6s ease-out 2; }
+@keyframes hitFlash { 50% { background: rgba(255, 150, 50, .15); } }

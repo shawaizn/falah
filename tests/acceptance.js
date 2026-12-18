@@ -1,12 +1,12 @@
 /*
-  Acceptance tests for Steward, run with Playwright and Chromium.
+  Acceptance tests for the Steward reader, run with Playwright and Chromium.
 
     python3 -m http.server 8080      (in the project folder, in another terminal)
     node tests/acceptance.js
 
   Screenshots go to tests/screenshots/.
 */
-const { chromium } = require('playwright');
+const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 
@@ -17,348 +17,370 @@ fs.mkdirSync(SHOTS, { recursive: true });
 
 const results = [];
 const check = (n, name, ok, detail) => results.push({ n, name, ok: !!ok, detail });
-const GUILT = /streak|lost|failed|failure to|you missed|broke|reset|shame|disappoint|properly/i;
 
 async function fresh(browser, opts) {
-  const ctx = await browser.newContext(Object.assign({ viewport: { width: 390, height: 844 } }, opts || {}));
+  const ctx = await browser.newContext(Object.assign({ viewport: { width: 390, height: 760 } }, opts || {}));
   const page = await ctx.newPage();
   page.on('pageerror', e => console.log('PAGE ERROR:', e.message));
   await page.goto(BASE);
   await page.evaluate(() => localStorage.clear());
-  await page.goto(BASE + '#/');
   await page.reload();
-  await page.waitForSelector('h1');
+  await page.waitForSelector('.cover-title');
   return { ctx, page };
 }
+const R = page => page.evaluate(() => ({ section: window.__reader.section(), ...window.__reader.pager() }));
+const waitSection = (page, id) => page.waitForFunction(id => window.__reader.section() === id, id, { timeout: 5000 });
+const settle = page => page.waitForTimeout(500);
 
-const h1Is = (page, text) => page.waitForFunction(t => {
-  const h = document.querySelector('h1');
-  return h && h.textContent.trim() === t;
-}, text, { timeout: 5000 });
-
-// Plays a level from the intro to the mission with the mouse.
-async function playLevel(page, n, missionValue) {
-  await page.goto(BASE + `#/level/${n}`);
-  await page.waitForSelector('.intro');
-  await page.click('.intro [data-key="next"]');
-  await page.waitForSelector('[data-step="story"]');
-  while (true) {
-    const step = await page.locator('.stage-inner').getAttribute('data-step');
-    if (step === 'mission') break;
-    await page.click('[data-key="next"]');
-    await page.waitForFunction(s => { const el = document.querySelector('.stage-inner'); return el && el.dataset.step !== s; }, step);
-  }
-  const pick = page.locator('[data-act="mission-pick"]');
-  if (await pick.count()) await pick.first().click();
-  else if (await page.locator(`[data-act="mission"][data-value="${missionValue || 'done'}"]`).count()) {
-    await page.click(`[data-act="mission"][data-value="${missionValue || 'done'}"]`);
-  } else {
-    await page.click('a[href="#/practice?from=9"]');
-    await page.click('[data-act="rung"][data-value="2"]');
-    await page.waitForSelector('.mission');
-    await page.click('[data-act="mission"][data-value="done"]');
-  }
-  await page.waitForSelector('.view-complete');
+// Selects the given text inside the reading area.
+async function selectText(page, text) {
+  return page.evaluate(text => {
+    const flow = document.getElementById('flow');
+    const walker = document.createTreeWalker(flow, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = walker.nextNode())) {
+      const i = n.data.indexOf(text);
+      if (i >= 0) {
+        const r = document.createRange();
+        r.setStart(n, i); r.setEnd(n, i + text.length);
+        const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+        return true;
+      }
+    }
+    return false;
+  }, text);
 }
 
 (async () => {
   const browser = await chromium.launch();
 
-  // ---------- 1, 2, 9: first action, progress saved, export and delete ----------
+  // ---------- 1, 2, 3: cover, reading, turning pages ----------
   {
     const { ctx, page } = await fresh(browser);
-    const accountWords = await page.locator('text=/sign in|sign up|password|email|account/i').count();
-    const inputsHome = await page.locator('input, textarea, select').count();
-    await page.click('.next-card');
-    await playLevel(page, 1, 'done');
-    const s = await page.evaluate(() => window.__steward.state());
-    const ms = new Date(s.firstActionDone) - new Date(s.firstOpen);
-    const lit = await page.locator('.complete-lanterns li.lit').count();
-    check(1, 'First open to a completed first action in under ten minutes, no account',
-      s.firstActionDone && ms < 600000 && accountWords === 0 && inputsHome === 0 && lit === 3,
-      `Home → Start level 1 → intro, story, verses, go deeper → "Mission done". firstOpen → firstActionDone ${(ms / 1000).toFixed(1)} s in the test. 3 of 3 lanterns lit. No account words, no text fields.`);
+    const coverText = await page.locator('#cover').innerText();
+    await page.screenshot({ path: path.join(SHOTS, 'cover-390.png') });
+    await page.click('.cover-actions .btn-gold');
+    await waitSection(page, 'title');
+    await settle(page);
+    check(1, 'The cover opens the book at the first page', /Start reading/.test(coverText) && (await R(page)).view === 0,
+      `Cover shows title, subtitle, author, length and "Start reading". Opened at section "${(await R(page)).section}", page 1.`);
 
-    await page.reload();
-    await page.goto(BASE + '#/world/myself');
-    await page.waitForSelector('.map');
-    const l1 = await page.locator('.node.is-done').count();
-    const l2open = await page.locator('a.node[href="#/level/2"]').count();
-    const locked = await page.locator('.node.locked').count();
-    const stat = await page.locator('.stat').first().innerText();
-    check(2, 'Progress saves on the device, survives a reload and opens the next level',
-      l1 === 1 && l2open === 1 && locked === 7 && /1\s*\/9/.test(stat),
-      `After reload: level 1 complete, level 2 open, levels 3 to 9 locked (${locked}). Banner shows ${stat.replace(/\s+/g, ' ')}.`);
-
-    await page.goto(BASE + '#/settings');
-    await h1Is(page, 'Your data');
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-act="export"]')]);
-    const json = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
-    const exportOk = json.data && json.data.firstOpen && json.data.firstActionDone && json.data.levels['1'] && typeof json.timeToFirstActionSeconds === 'number';
-    let ttfaShown = false;
-    for (const r of ['#/', '#/world/myself', '#/practice', '#/journey', '#/settings']) {
-      await page.goto(BASE + r);
-      await page.waitForSelector('h1');
-      if (/time to first action/i.test(await page.locator('body').innerText())) ttfaShown = true;
-    }
-    await page.click('[data-act="delete-ask"]');
-    await page.click('[data-act="delete-yes"]');
-    await page.waitForSelector('.play-card');
-    const after = await page.evaluate(() => window.__steward.state());
-    check(9, 'Export my data and Delete my data both work',
-      exportOk && Object.keys(after.levels).length === 0 && !after.firstActionDone && !ttfaShown,
-      `Export ${dl.suggestedFilename()}: level progress, both timestamps, timeToFirstActionSeconds=${json.timeToFirstActionSeconds}. Time to first action shown on screen: ${ttfaShown}. After delete: no progress, back to the start.`);
+    // Turning pages: keys, buttons, tap zones, swipe, and across a chapter boundary.
+    await page.goto(BASE + '#/read/ch02'); await waitSection(page, 'ch02'); await settle(page);
+    const steps = [];
+    const v0 = (await R(page)).view;
+    await page.keyboard.press('ArrowRight'); await settle(page); steps.push(['arrow key', (await R(page)).view === v0 + 1]);
+    await page.click('.r-bottom [data-act="next"]'); await settle(page); steps.push(['next button', (await R(page)).view === v0 + 2]);
+    const vb = await page.locator('#viewport').boundingBox();
+    await page.mouse.click(vb.x + vb.width * 0.1, vb.y + vb.height / 2); await settle(page); steps.push(['tap left third', (await R(page)).view === v0 + 1]);
+    await page.mouse.click(vb.x + vb.width * 0.9, vb.y + vb.height / 2); await settle(page); steps.push(['tap right third', (await R(page)).view === v0 + 2]);
+    await page.mouse.click(vb.x + vb.width * 0.5, vb.y + vb.height / 2); await settle(page);
+    const hidden = await page.evaluate(() => document.body.classList.contains('chrome-hidden'));
+    await page.mouse.click(vb.x + vb.width * 0.5, vb.y + vb.height / 2); await settle(page);
+    steps.push(['tap middle hides and shows the bars', hidden && !(await page.evaluate(() => document.body.classList.contains('chrome-hidden')))]);
+    await page.keyboard.press('End'); await settle(page);
+    await page.keyboard.press('ArrowRight'); await waitSection(page, 'ch03'); await settle(page);
+    steps.push(['next page at the end of a chapter opens the next chapter', (await R(page)).view === 0]);
+    await page.keyboard.press('ArrowLeft'); await waitSection(page, 'ch02'); await settle(page);
+    const back = await R(page);
+    steps.push(['back from the start of a chapter opens the last page of the previous one', back.view === back.views - 1]);
+    check(2, 'Turning pages works by key, button, tap and across chapters', steps.every(s => s[1]),
+      steps.map(([s, ok]) => `${s}: ${ok ? 'yes' : 'NO'}`).join('; ') + '.');
     await ctx.close();
-  }
 
-  // ---------- 3, 4, 5: Text pending, badges, tricks ----------
-  {
-    const { ctx, page } = await fresh(browser, { viewport: { width: 1280, height: 900 } });
-    await page.evaluate(() => {
-      const s = JSON.parse(localStorage.getItem('steward.v2'));
-      for (let n = 1; n <= 9; n++) s.levels[n] = { completedAt: new Date().toISOString() };
-      localStorage.setItem('steward.v2', JSON.stringify(s));
-    });
-    await page.reload();
-    let pendingOk = true, badgeOk = true, badges = 0, items = 0;
-    const pendingList = [];
-    const tricksMain = {}, tricksSide = {};
-    const scan = async (where) => {
-      const list = await page.locator('.text-item, .media-card, .trick-card').evaluateAll(els => els.map(e => ({
-        cls: e.className, status: e.dataset.status, pending: e.dataset.pending === 'true',
-        quote: !!e.querySelector('.quote'), ptext: (e.querySelector('.pending') || {}).textContent || '',
-        ref: (e.querySelector('.ref') || {}).textContent || '', badge: !!e.querySelector('.badge')
-      })));
-      for (const it of list) {
-        items++;
-        if (it.badge) badges++; else { badgeOk = false; console.log('no badge:', where, it.cls); }
-        if (it.status === 'to-verify') {
-          if (!(it.pending && !it.quote && /Text pending/.test(it.ptext))) pendingOk = false;
-          pendingList.push(`${where}: ${it.ref || 'item'}`);
-        }
-      }
+    // Swipe on a touch phone.
+    const tctx = await browser.newContext({ ...devices['iPhone 13'] });
+    const tp = await tctx.newPage();
+    await tp.goto(BASE + '#/read/ch02'); await waitSection(tp, 'ch02'); await settle(tp);
+    const box = await tp.locator('#viewport').boundingBox();
+    const cdp = await tctx.newCDPSession(tp);
+    const swipe = async (from, to) => {
+      const y = box.y + box.height / 2;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width * from, y }] });
+      for (let i = 1; i <= 4; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: box.x + box.width * (from + (to - from) * i / 4), y }] }); await tp.waitForTimeout(20); }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await settle(tp);
     };
-    for (let n = 1; n <= 9; n++) {
-      const steps = await page.evaluate(n => window.STEWARD_CONTENT.SCENES[n - 1].highlights.length ? 6 : 5, n);
-      tricksMain[n] = []; tricksSide[n] = [];
-      for (let i = 1; i < steps; i++) {
-        await page.goto(BASE + `#/level/${n}/${i}`);
-        await page.waitForSelector('.stage-inner');
-        const key = await page.locator('.stage-inner').getAttribute('data-step');
-        await scan(`level ${n} ${key}`);
-        if (key === 'trick') tricksMain[n] = await page.locator('.trick-card.numbered').evaluateAll(els => els.map(e => +e.dataset.trick));
-        if (key === 'codex') tricksSide[n] = await page.locator('.trick-card.side').evaluateAll(els => els.map(e => +e.dataset.trick));
-        if ((key === 'mission' || key === 'story') && !(await page.locator('.stage-inner .badge').count())) { badgeOk = false; console.log('no badge on', n, key); }
-      }
-    }
-    for (const r of ['#/world/myself', '#/practice']) {
-      await page.goto(BASE + r);
-      await page.waitForSelector('h1');
-      await scan(r);
-    }
-    await page.goto(BASE + '#/level/3/2');
-    await page.waitForSelector('.verse-stack');
-    const noInvented = !/from before them and from behind them and on their right/i.test(await page.locator('body').innerText());
-    check(3, 'Every item without wording shows its reference and "Text pending"', pendingOk && noInvented && pendingList.length >= 4,
-      `${pendingList.join('; ')}. The unchecked wording of 7:14-17 appears nowhere: ${noInvented}.`);
-    check(4, 'Every unreviewed item shows "Awaiting scholar review"', badgeOk,
-      `${badges} of ${items} verses, hadith, notes, videos and trick cards carry the badge, plus every story and mission.`);
+    await swipe(0.8, 0.2); const a = (await R(tp)).view;
+    await swipe(0.2, 0.8); const b = (await R(tp)).view;
+    check(3, 'Swiping turns pages on a touch phone', a === 1 && b === 0, `iPhone 13 emulation: swipe left → page ${a + 1}, swipe right → page ${b + 1}.`);
+    await tctx.close();
+  }
 
-    const want = { 2: '1,2', 4: '4', 7: '3' };
-    let ok5 = true;
-    for (let n = 1; n <= 9; n++) {
-      if (tricksMain[n].sort().join(',') !== (want[n] || '')) ok5 = false;
-      if (n !== 9 && tricksSide[n].length) ok5 = false;
-    }
-    if (tricksSide[9].sort().join(',') !== '5,6,7') ok5 = false;
-    check(5, 'Tricks shown inside levels 2, 4 and 7 with the right numbers; tricks 5–7 only as side notes in level 9', ok5,
-      `Level 2: tricks ${tricksMain[2]}; level 4: trick ${tricksMain[4]}; level 7: trick ${tricksMain[7]}; level 9 "Go deeper": tricks ${tricksSide[9].join(', ')}. No other level has a numbered trick.`);
+  // ---------- 4, 5, 6, 7: contents, bookmarks, highlights and notes, search ----------
+  {
+    const { ctx, page } = await fresh(browser, { viewport: { width: 1280, height: 820 } });
+    await page.click('[data-act="contents"]:visible');
+    await page.waitForSelector('#drawer[open] .toc-link');
+    const tocCount = await page.locator('.toc-link').count();
+    const parts = await page.locator('.toc-part').allInnerTexts();
+    await page.click('.toc-link[href="#/read/ch05"]');
+    await waitSection(page, 'ch05'); await settle(page);
+    check(4, 'Contents lists the book by part and jumps to a chapter', tocCount === 15 && parts.length === 3,
+      `${tocCount} entries in ${parts.length} parts (${parts.join(', ')}); tapping chapter 5 opened it.`);
+
+    // Bookmarks
+    await page.keyboard.press('ArrowRight'); await settle(page);
+    await page.click('[data-act="bookmark"]'); await settle(page);
+    const ribbon = await page.locator('#ribbon').isVisible();
+    const pressed = await page.getAttribute('[data-act="bookmark"]', 'aria-pressed');
+    await page.goto(BASE + '#/read/ch01'); await waitSection(page, 'ch01'); await settle(page);
+    await page.click('[data-act="contents"]:visible'); await page.click('[data-tab="bookmarks"]');
+    const bmText = await page.locator('#drawer-body').innerText();
+    await page.click('[data-act="goto-bookmark"]'); await waitSection(page, 'ch05'); await settle(page);
+    const back = await R(page);
+    const ribbon2 = await page.locator('#ribbon').isVisible();
+    await page.click('[data-act="bookmark"]'); await settle(page);
+    const removed = (await page.evaluate(() => window.__reader.state().bookmarks.length)) === 0;
+    check(5, 'Bookmarks: add, list, jump back, remove', ribbon && pressed === 'true' && /Chapter 5/.test(bmText) && back.view === 1 && ribbon2 && removed,
+      `Ribbon shown: ${ribbon}. Listed as "${bmText.split('\n')[0]}". Jumping back opened chapter 5, page view ${back.view + 1}. Removed: ${removed}.`);
+
+    // Highlights and notes
+    await page.goto(BASE + '#/read/ch08'); await waitSection(page, 'ch08'); await settle(page);
+    const phrase = 'we have wronged ourselves';
+    await selectText(page, phrase);
+    await page.waitForSelector('#sel-pop:not([hidden])');
+    await page.click('#sel-pop [data-color="green"]'); await settle(page);
+    const marked = await page.locator('mark.hl[data-color="green"]').allInnerTexts();
+    await page.click('mark.hl'); await page.waitForSelector('#sel-pop:not([hidden])');
+    await page.click('[data-act="hl-note"]');
+    await page.fill('#note-text', 'Say these words first after a slip.');
+    await page.click('[data-act="note-save"]'); await settle(page);
+    await page.reload(); await waitSection(page, 'ch08'); await settle(page);
+    const persisted = await page.locator('mark.hl.has-note').count();
+    await page.click('[data-act="contents"]:visible'); await page.click('[data-tab="notes"]');
+    const notesText = await page.locator('#drawer-body').innerText();
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-act="export-md"]')]);
+    const md = fs.readFileSync(await dl.path(), 'utf8');
+    await page.keyboard.press('Escape');
+    await page.click('mark.hl'); await page.click('[data-act="hl-delete"]'); await settle(page);
+    const gone = (await page.locator('mark.hl').count()) === 0 && (await page.evaluate(() => window.__reader.state().highlights.length)) === 0;
+    check(6, 'Highlights and notes: select, colour, note, survive a reload, list, export, delete',
+      marked.join('') === phrase && persisted >= 1 && /Say these words first/.test(notesText) && /wronged ourselves/.test(md) && /Say these words first/.test(md) && gone,
+      `Highlighted "${marked.join('')}" in green; note saved and still there after reload; listed under Highlights; exported to ${dl.suggestedFilename()}; deleted cleanly.`);
+
+    // Search
+    await page.click('[data-act="search"]');
+    await page.fill('#search-input', 'tree of eternity');
+    await page.waitForSelector('[data-act="goto-result"]');
+    const count = await page.locator('.search-count').innerText();
+    await page.click('[data-act="goto-result"]');
+    await waitSection(page, 'ch05'); await page.waitForSelector('mark.search-hit');
+    const hit = await page.locator('mark.search-hit').first().innerText();
+    const hitVisible = await page.evaluate(() => {
+      const m = document.querySelector('mark.search-hit').getBoundingClientRect();
+      const v = document.getElementById('viewport').getBoundingClientRect();
+      return m.left >= v.left && m.right <= v.right;
+    });
+    check(7, 'Search finds a phrase across the book and jumps to it', /tree of eternity/i.test(hit) && hitVisible,
+      `"tree of eternity": ${count}. Opened chapter 5 on the page with the match, which is marked and on screen: ${hitVisible}.`);
+    await page.screenshot({ path: path.join(SHOTS, 'search-hit-1280.png') });
     await ctx.close();
   }
 
-  // ---------- 6, 8: offline, and no network after load ----------
+  // ---------- 8: footnotes ----------
   {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const { ctx, page } = await fresh(browser);
+    await page.goto(BASE + '#/read/ch03'); await waitSection(page, 'ch03'); await settle(page);
+    const ref = page.locator('a.noteref').first();
+    await page.evaluate(() => { const a = document.querySelector('a.noteref'); a.focus(); });
+    await settle(page);
+    await ref.click();
+    await page.waitForSelector('#fn-pop:not([hidden])');
+    const fn = await page.locator('#fn-text').innerText();
+    await page.screenshot({ path: path.join(SHOTS, 'footnote-390.png') });
+    await page.click('[data-act="fn-close"]');
+    const closed = await page.locator('#fn-pop').isHidden();
+    check(8, 'Footnotes open in a small pop-up, without leaving the page', /verse number/i.test(fn) && closed,
+      `Chapter 3, note 1: "${fn.trim()}"`);
+    await ctx.close();
+  }
+
+  // ---------- 9, 10: settings, and resuming where you left off ----------
+  {
+    const { ctx, page } = await fresh(browser, { viewport: { width: 1280, height: 820 } });
+    await page.goto(BASE + '#/read/ch04'); await waitSection(page, 'ch04'); await settle(page);
+    const before = await R(page);
+    await page.click('[data-act="settings"]');
+    await page.check('input[name="theme"][value="night"]');
+    await page.fill('#set-size', '6'); await page.dispatchEvent('#set-size', 'input');
+    await page.check('input[name="font"][value="atkinson"]');
+    await settle(page);
+    const afterBig = await R(page);
+    await page.check('input[name="layout"][value="scroll"]'); await settle(page);
+    const scrollMode = await R(page);
+    await page.check('input[name="layout"][value="paged"]');
+    await page.uncheck('input[name="spread"]'); await settle(page);
+    const single = await R(page);
+    await page.keyboard.press('Escape');
+    const theme = await page.evaluate(() => document.body.dataset.theme);
+    const font = await page.evaluate(() => getComputedStyle(document.querySelector('#flow .story')).fontFamily);
+    await page.screenshot({ path: path.join(SHOTS, 'night-large-1280.png') });
+    check(9, 'Reading settings: theme, font, size, layout; pages are re-counted', theme === 'night' && /Atkinson/.test(font) && afterBig.views > before.views && scrollMode.mode === 'scroll' && single.ppv === 1,
+      `Night theme, Atkinson Hyperlegible, larger text: ${before.views} → ${afterBig.views} views. Scroll mode on and off. Two-page spread off → ${single.ppv} page per view.`);
+
+    // Resume
+    await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await settle(page); await page.waitForTimeout(300);
+    const at = await R(page);
+    await page.goto(BASE); await page.waitForSelector('.cover-title');
+    const resume = await page.locator('[data-resume]').count();
+    const resumeText = await page.locator('.cover-resume').innerText();
+    await page.click('[data-resume]'); await waitSection(page, 'ch04'); await settle(page);
+    const again = await R(page);
+    const settingsKept = await page.evaluate(() => window.__reader.state().settings.theme === 'night');
+    check(10, 'Closing and reopening continues on the same page, with the same settings', resume && again.view === at.view && settingsKept,
+      `Left chapter 4 on view ${at.view + 1}; the cover offered "Continue reading" (${resumeText}); reopened on view ${again.view + 1}.`);
+
+    // Export and delete
+    await page.click('[data-act="settings"]');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-act="export-json"]')]);
+    const json = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    await page.click('[data-act="delete-ask"]'); await page.click('[data-act="delete-yes"]');
+    await page.waitForSelector('.cover-title');
+    const wiped = await page.evaluate(() => { const s = window.__reader.state(); return !s.position && s.settings.theme === 'paper'; });
+    check(11, 'Export all data and Delete my data both work', json.data && json.data.position && wiped,
+      `Exported ${dl.suggestedFilename()} with position and settings; after delete the book starts fresh on the Paper theme.`);
+    await ctx.close();
+  }
+
+  // ---------- 12, 13: content rules ----------
+  {
+    const { ctx, page } = await fresh(browser, { viewport: { width: 1280, height: 820 } });
+    const info = await page.evaluate(async () => {
+      const meta = await (await fetch('book/book.json')).json();
+      const out = { pending: [], invented: false, missingBadge: 0, quotes: 0, tricks: {} };
+      for (const s of meta.sections) {
+        const doc = new DOMParser().parseFromString(await (await fetch(s.file)).text(), 'text/html');
+        doc.querySelectorAll('blockquote.verse, aside.note, aside.trick, aside.insight, aside.mission, .media-list li').forEach(el => {
+          out.quotes++;
+          if (!el.querySelector('.review')) out.missingBadge++;
+        });
+        doc.querySelectorAll('blockquote.verse.pending').forEach(el => {
+          out.pending.push(el.querySelector('cite').textContent);
+          if (el.querySelector('p:not(.pending-text):not(.about)')) out.invented = true;
+        });
+        if (/from before them and from behind them and on their right/i.test(doc.body.textContent)) out.invented = true;
+        out.tricks[s.id] = [...doc.querySelectorAll('aside.trick')].map(t => (t.classList.contains('side') ? 'side ' : '') + t.dataset.trick);
+      }
+      return out;
+    });
+    check(12, 'Every item without checked wording shows its reference and "Text pending"; every quote is marked "Awaiting scholar review"',
+      !info.invented && info.pending.length >= 4 && info.missingBadge === 0,
+      `Text pending: ${info.pending.join(', ')}. ${info.quotes - info.missingBadge} of ${info.quotes} verses, hadith, notes, tricks, missions and links carry the review mark. No unchecked wording anywhere.`);
+    const t = info.tricks;
+    const ok13 = t.ch02.join() === '1,2' && t.ch04.join() === '4' && t.ch07.join() === '3' && t.ch09.join() === 'side 5,side 6,side 7'
+      && ['ch01', 'ch03', 'ch05', 'ch06', 'ch08', 'ch10'].every(c => !t[c].length);
+    check(13, 'Tricks appear in chapters 2, 4 and 7; tricks 5–7 only under "Going deeper" in chapter 9', ok13,
+      `Chapter 2: tricks ${t.ch02}; chapter 4: ${t.ch04}; chapter 7: ${t.ch07}; chapter 9: ${t.ch09.join(', ')}.`);
+    await ctx.close();
+  }
+
+  // ---------- 14, 15, 16: offline, no network after load, installable ----------
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 760 } });
     const page = await ctx.newPage();
     await page.goto(BASE);
     await page.evaluate(() => navigator.serviceWorker.ready);
     await page.reload();
     await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.waitForSelector('.cover-title');
     const reqs = [];
     ctx.on('request', r => reqs.push(r));
-    await playLevel(page, 1, 'done');
-    for (const r of ['#/', '#/world/myself', '#/level/2', '#/level/2/3', '#/practice', '#/journey', '#/settings']) {
-      await page.goto(BASE + r); await page.waitForSelector('h1');
-    }
-    await page.goto(BASE + '#/practice');
-    await page.click('[data-act="rung"][data-value="3"]');
-    await page.click('[data-act="practice"][data-value="yes"]');
+    await page.click('.cover-actions .btn-gold'); await waitSection(page, 'title');
+    for (const id of ['ch01', 'ch05', 'appendix-a', 'about']) { await page.goto(BASE + '#/read/' + id); await waitSection(page, id); }
+    await page.click('[data-act="search"]'); await page.fill('#search-input', 'mercy'); await page.click('#search form[method="dialog"] button');
+    await page.click('[data-act="settings"]'); await page.check('input[name="font"][value="fraunces"]'); await page.keyboard.press('Escape');
     const info = [];
     for (const r of reqs) { const resp = await r.response(); info.push({ url: r.url(), sw: resp ? resp.fromServiceWorker() : false }); }
     const net = info.filter(r => !r.sw && !/^(blob|data):/.test(r.url));
     const ext = info.filter(r => !r.url.startsWith(BASE) && !/^(blob|data):/.test(r.url));
-    check(8, 'No network requests after load', net.length === 0 && ext.length === 0,
-      `Played level 1 and opened every screen after load: ${info.length} requests, ${net.length} reached the network, ${ext.length} went to other sites. Fonts are served from the app itself.`);
+    check(14, 'No network requests after the book has loaded', !net.length && !ext.length,
+      `Read five sections, searched and changed font after load: ${info.length} requests, ${net.length} reached the network, ${ext.length} to other sites.`);
 
     await ctx.setOffline(true);
-    await page.goto(BASE + '#/world/myself');
-    await page.reload();
-    await page.waitForSelector('.map');
-    const a = await page.locator('h1').textContent();
-    const p2 = await ctx.newPage();
-    await p2.goto(BASE + 'index.html#/journey');
-    await p2.waitForSelector('h1');
-    await p2.evaluate(() => document.fonts.ready);
-    const b = await p2.locator('h1').textContent();
-    const fontsOk = await p2.evaluate(() => document.fonts.check('700 20px Fraunces'));
-    check(6, 'Works offline after the first load', /Adam and Shaytan/.test(a) && b === 'Journey' && fontsOk,
-      `Offline reload → "${a}"; new offline tab → "${b}"; fonts loaded offline: ${fontsOk}.`);
-    await ctx.close();
-  }
+    await page.goto(BASE + '#/read/ch07'); await page.reload(); await waitSection(page, 'ch07'); await settle(page);
+    const title = await page.locator('#r-title').innerText();
+    const fontsOk = await page.evaluate(() => Promise.all([document.fonts.load('16px Literata'), document.fonts.load('700 20px Fraunces')]).then(r => r.every(x => x.length > 0)).catch(() => false));
+    check(15, 'Works offline after the first visit', title === 'The fall' && fontsOk, `Offline reload opened chapter 7, "${title}". Fonts available offline: ${fontsOk}.`);
 
-  // ---------- 7: installable ----------
-  {
-    const ctx = await browser.newContext({ viewport: { width: 412, height: 915 } });
-    const page = await ctx.newPage();
-    await page.goto(BASE);
-    await page.evaluate(() => navigator.serviceWorker.ready);
-    await page.reload();
-    await page.waitForTimeout(500);
     const cdp = await ctx.newCDPSession(page);
     const inst = await cdp.send('Page.getInstallabilityErrors');
     const m = JSON.parse((await cdp.send('Page.getAppManifest')).data || '{}');
-    check(7, 'Installable to the home screen (Chromium install check)', inst.installabilityErrors.length === 0 && m.display === 'standalone',
-      `Install errors: ${inst.installabilityErrors.length ? JSON.stringify(inst.installabilityErrors) : 'none'}. Manifest "${m.name}", ${m.display}, ${m.icons.length} icons incl. maskable. A real tap-to-install on a phone still needs a manual check.`);
+    check(16, 'Installable to the home screen (Chromium install check)', !inst.installabilityErrors.length && m.display === 'standalone',
+      `Install errors: ${inst.installabilityErrors.length ? JSON.stringify(inst.installabilityErrors) : 'none'}. Manifest "${m.name}", ${m.display}.`);
     await ctx.close();
   }
 
-  // ---------- 10: missed days ----------
+  // ---------- 17: keyboard only ----------
   {
-    const { ctx, page } = await fresh(browser);
-    await page.goto(BASE + '#/practice');
-    await page.click('[data-act="rung"][data-value="2"]');
-    await page.click('[data-act="practice"][data-value="yes"]');
-    await page.evaluate(() => {
-      const s = JSON.parse(localStorage.getItem('steward.v2'));
-      s.practice.forEach(p => p.ts = new Date(Date.now() - 4 * 864e5).toISOString());
-      s.firstOpen = new Date(Date.now() - 10 * 864e5).toISOString();
-      localStorage.setItem('steward.v2', JSON.stringify(s));
-    });
-    await page.reload();
-    const found = [];
-    for (const r of ['#/', '#/practice', '#/journey', '#/world/myself']) {
-      await page.goto(BASE + r); await page.waitForSelector('h1');
-      // Quran and hadith text is excluded: 91:10 says "he has failed who instills it".
-      const t = (await page.evaluate(() => { const c = document.getElementById('app').cloneNode(true); c.querySelectorAll('.quote, .meta').forEach(q => q.remove()); return c.innerText; }))
-        .replace('A count, not a streak. A missed day takes nothing away.', '');
-      const m = t.match(GUILT);
-      if (m) found.push(`${r}: ${m[0]}`);
+    const { ctx, page } = await fresh(browser, { viewport: { width: 1280, height: 820 } });
+    let ok = true; const steps = [];
+    async function tabTo(pred, max = 80) {
+      for (let i = 0; i < max; i++) { await page.keyboard.press('Tab'); if (await page.evaluate(pred)) return true; }
+      ok = false; console.log('keyboard: could not reach', pred.toString()); return false;
     }
-    await page.goto(BASE + '#/practice');
-    await page.click('[data-act="practice"][data-value="no"]');
-    await page.waitForSelector('[data-slip]');
-    const slip = await page.locator('[data-slip]').innerText();
-    const ok = /Our Lord, we have wronged ourselves/.test(slip) && /7:23/.test(slip) && /Do the next prayer that falls due\./.test(slip);
-    const slipGuilt = slip.replace('A slip is one round lost, not failure.', '').match(GUILT);
-    await page.locator('[data-slip]').screenshot({ path: path.join(SHOTS, 'way-back-390.png') });
-    check(10, 'Missed days: no streak reset, loss or guilt; "Not today" shows 7:23 and the next step', ok && !found.length && !slipGuilt,
-      `Four missed days, then "Not today". Guilt words found: ${found.length ? found.join(', ') : 'none'}. The way back shows 7:23 and "Do the next prayer that falls due.": ${ok}.`);
+    await tabTo(() => document.activeElement.classList.contains('btn-gold')); await page.keyboard.press('Enter');
+    await waitSection(page, 'title'); steps.push('Start reading');
+    await page.keyboard.press('ArrowRight'); await waitSection(page, 'copyright'); steps.push('arrow to next page');
+    await tabTo(() => document.activeElement.dataset.act === 'contents'); await page.keyboard.press('Enter');
+    await page.waitForSelector('#drawer[open]');
+    await tabTo(() => document.activeElement.getAttribute('href') === '#/read/ch03'); await page.keyboard.press('Enter');
+    await waitSection(page, 'ch03'); steps.push('contents → chapter 3');
+    await tabTo(() => document.activeElement.dataset.act === 'settings'); await page.keyboard.press('Enter');
+    await page.waitForSelector('#settings[open]');
+    await tabTo(() => document.activeElement.name === 'theme'); await page.keyboard.press('ArrowRight');
+    const sepia = await page.evaluate(() => document.body.dataset.theme === 'sepia');
+    if (!sepia) ok = false;
+    await page.keyboard.press('Escape'); steps.push('settings: theme with arrow keys');
+    await tabTo(() => document.activeElement.dataset.act === 'bookmark'); await page.keyboard.press('Enter');
+    const bm = await page.evaluate(() => window.__reader.state().bookmarks.length === 1);
+    if (!bm) ok = false; steps.push('bookmark');
+    await tabTo(() => document.activeElement.dataset.act === 'search'); await page.keyboard.press('Enter');
+    await page.keyboard.type('whisper'); await page.waitForSelector('[data-act="goto-result"]');
+    await page.keyboard.press('Tab'); await page.keyboard.press('Tab');
+    await tabTo(() => document.activeElement.dataset.act === 'goto-result', 10); await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelector('mark.search-hit'));
+    steps.push('search → result');
+    await page.focus('#viewport'); await page.keyboard.press('Escape'); await page.waitForSelector('.cover-title'); steps.push('Escape → cover');
+    const outline = await page.evaluate(() => { const b = document.querySelector('.cover .btn-gold'); b.focus(); return getComputedStyle(b).outlineStyle; });
+    check(17, 'Everything works with the keyboard alone', ok && outline !== 'none',
+      `Tab, Enter, arrow keys and Escape only: ${steps.join(' → ')}. Focus ring: ${outline}.`);
     await ctx.close();
   }
 
-  // ---------- 11: keyboard only ----------
-  {
-    const { ctx, page } = await fresh(browser, { viewport: { width: 1280, height: 900 } });
-    let ok = true, firstFail = null;
-    const steps = [];
-    async function tabTo(pred, max = 120) {
-      for (let i = 0; i < max; i++) {
-        await page.keyboard.press('Tab');
-        if (await page.evaluate(pred)) return true;
-      }
-      ok = false; if (!firstFail) firstFail = pred.toString(); return false;
-    }
-    await tabTo(() => document.activeElement.classList.contains('next-card'));
-    await page.keyboard.press('Enter'); await page.waitForSelector('.intro'); steps.push('Start level 1');
-    await tabTo(() => document.activeElement.dataset.key === 'next'); await page.keyboard.press('Enter');
-    await page.waitForSelector('[data-step="story"]');
-    for (let i = 0; i < 3; i++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(200); }
-    await page.waitForSelector('.mission'); steps.push('arrow keys through the level');
-    await tabTo(() => document.activeElement.dataset.value === 'done'); await page.keyboard.press('Enter');
-    await page.waitForSelector('.view-complete'); steps.push('mission done');
-    const lit = await page.locator('.complete-lanterns li.lit').count();
-    if (lit !== 3) { ok = false; firstFail = firstFail || `lanterns ${lit}`; }
-    await tabTo(() => document.activeElement.textContent.includes('Level 2:')); await page.keyboard.press('Enter');
-    await page.waitForSelector('.intro'); steps.push('next level');
-    await page.keyboard.press('Escape'); await page.waitForSelector('.map'); steps.push('Escape to the map');
-    for (const [nav, title] of [['practice', 'Where are you today?'], ['journey', 'Journey'], ['settings', 'Your data'], ['worlds', null]]) {
-      await tabTo(new Function(`return document.activeElement.dataset.nav === '${nav}'`));
-      await page.keyboard.press('Enter');
-      if (title) await h1Is(page, title).catch(() => { ok = false; firstFail = firstFail || nav; });
-      else await page.waitForSelector('.play-card');
-      steps.push(nav);
-    }
-    await page.goto(BASE + '#/practice'); await page.waitForSelector('h1');
-    await tabTo(() => document.activeElement.dataset.act === 'rung'); await page.keyboard.press('Enter');
-    await page.waitForSelector('.today-mission');
-    await tabTo(() => document.activeElement.dataset.act === 'practice'); await page.keyboard.press('Enter');
-    await page.waitForSelector('#flash'); steps.push('practice check-in');
-    await page.keyboard.press('Escape'); // closes the result sheet
-    await page.waitForFunction(() => !document.querySelector('dialog[open]'));
-    const btnOutline = await page.evaluate(() => { const b = document.querySelector('[data-act="practice"]'); b.focus(); return getComputedStyle(b).outlineStyle; });
-    if (btnOutline === 'none') ok = false;
-    if (!ok) console.log('keyboard failed at', firstFail);
-    check(11, 'Keyboard-only navigation works on every screen', ok,
-      `Tab, Enter, arrow keys and Escape only: ${steps.join(' → ')}. Focus ring on buttons: ${btnOutline}.`);
-    await ctx.close();
-  }
-
-  // ---------- 12, 13: layout at several sizes, and which screens fit without scrolling ----------
+  // ---------- 18: sizes and screenshots ----------
   {
     const overflow = [];
-    const fitRows = [];
-    let mustFitOk = true;
     let count = 0;
-    const SIZES = [[360, 640], [390, 664], [430, 739], [412, 839], [768, 1024], [1280, 800]];
-    for (const [w, h] of SIZES) {
-      const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
+    for (const [name, opts] of [['iphone13', { ...devices['iPhone 13'] }], ['pixel7', { ...devices['Pixel 7'] }], ['tablet', { viewport: { width: 768, height: 1024 } }], ['laptop', { viewport: { width: 1280, height: 800 } }], ['wide', { viewport: { width: 1600, height: 900 } }]]) {
+      const ctx = await browser.newContext({ ...opts, ...(opts.viewport && !opts.deviceScaleFactor ? { deviceScaleFactor: 2 } : {}), reducedMotion: 'reduce' });
       const page = await ctx.newPage();
       await page.goto(BASE);
-      await page.evaluate(() => {
-        const t = new Date().toISOString();
-        localStorage.setItem('steward.v2', JSON.stringify({ version: 2, firstOpen: t, firstActionDone: t, rung: 2, rungHistory: [],
-          practice: [{ ts: new Date(Date.now() - 864e5).toISOString(), rung: 2, done: 'yes' }, { ts: new Date(Date.now() - 3 * 864e5).toISOString(), rung: 2, done: 'partly' }],
-          levels: { 1: { story: true, verses: true, mission: 'done', completedAt: t }, 2: { story: true, verses: true, mission: 'done', completedAt: t }, 3: { story: true } } }));
-      });
-      await page.reload();
-      const shots = { home: '#/', world: '#/world/myself', 'level-intro': '#/level/3', 'level-story': '#/level/3/1', 'level-verses': '#/level/2/2', 'level-trick': '#/level/2/3', 'level-codex': '#/level/2/4', 'level-mission': '#/level/3/4', 'level-complete': '#/level/2/done', practice: '#/practice', journey: '#/journey', settings: '#/settings' };
-      const fit = [];
-      for (const [name, r] of Object.entries(shots)) {
-        await page.goto(BASE + r);
-        await page.waitForSelector('h1');
-        await page.evaluate(() => document.fonts.ready);
-        await page.waitForTimeout(200);
-        const m = await page.evaluate(() => {
-          const sc = document.querySelector('.stage') || document.getElementById('app');
-          return { y: sc.scrollHeight - sc.clientHeight, x: document.documentElement.scrollWidth - document.documentElement.clientWidth };
-        });
-        if (m.x > 0) overflow.push(`${name}@${w}: ${m.x}px`);
-        fit.push(m.y > 1 ? `${name} +${m.y}px` : null);
-        // Every screen except Settings must fit from a standard phone up.
-        if (m.y > 1 && w >= 390 && name !== 'settings') mustFitOk = false;
-        if (w !== 360) { await page.screenshot({ path: path.join(SHOTS, `${name}-${w}.png`) }); count++; }
+      await page.evaluate(() => localStorage.clear());
+      await page.reload(); await page.waitForSelector('.cover-title'); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(300);
+      await page.screenshot({ path: path.join(SHOTS, `${name}-cover.png`) }); count++;
+      for (const [label, id, turns] of [['chapter-opening', 'ch02', 0], ['chapter-page', 'ch02', 2], ['mission', 'ch04', 99], ['appendix', 'appendix-a', 1]]) {
+        await page.goto(BASE + '#/read/' + id); await waitSection(page, id); await settle(page);
+        if (turns === 99) { await page.keyboard.press('End'); await settle(page); }
+        else for (let i = 0; i < turns; i++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150); }
+        const ow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        if (ow > 0) overflow.push(`${name} ${label}: ${ow}px`);
+        await page.screenshot({ path: path.join(SHOTS, `${name}-${label}.png`) }); count++;
       }
-      const scrolls = fit.filter(Boolean);
-      fitRows.push(`${w}×${h}: ${scrolls.length ? 'scrolls a little on ' + scrolls.join(', ') : 'every screen fits'}`);
+      await page.click('[data-act="contents"]:visible'); await page.waitForTimeout(300);
+      await page.screenshot({ path: path.join(SHOTS, `${name}-contents.png`) }); count++;
+      await page.keyboard.press('Escape');
+      await page.click('[data-act="settings"]'); await page.waitForTimeout(300);
+      await page.screenshot({ path: path.join(SHOTS, `${name}-settings.png`) }); count++;
       await ctx.close();
     }
-    check(12, 'Layout fine from 360 to 1280 px wide (no sideways scroll); screenshots taken', !overflow.length,
-      `Sideways overflow: ${overflow.length ? overflow.join(', ') : 'none'}. ${count + 1} screenshots in tests/screenshots/.`);
-    check(13, 'Screens fit without scrolling on current phones (inside the browser), a tablet and a laptop', mustFitOk, fitRows.join('. ') + '.');
+    check(18, 'Layout holds on phones, a tablet, a laptop and a wide screen; screenshots taken', !overflow.length,
+      `Sideways overflow: ${overflow.length ? overflow.join(', ') : 'none'}. ${count + 4} screenshots in tests/screenshots/.`);
   }
 
   await browser.close();
   results.sort((a, b) => a.n - b.n);
-  console.log('\nSteward acceptance tests\n');
+  console.log('\nSteward reader acceptance tests\n');
   for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.n}. ${r.name}\n      ${r.detail}\n`);
   const failed = results.filter(r => !r.ok).length;
   console.log(`${results.length - failed} passed, ${failed} failed.`);

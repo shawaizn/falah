@@ -1,3 +1,6 @@
-Fraunces (Undercase Type) and Inter (Rasmus Andersson) are licensed under the SIL Open Font License, Version 1.1.
-https://openfontlicense.org
-Files downloaded from Google Fonts (latin subset) and served locally so the app makes no network requests.
+Fonts in this folder are licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org):
+- Fraunces (Undercase Type)
+- Inter (Rasmus Andersson)
+- Literata (TypeTogether, for Google)
+- Atkinson Hyperlegible (Braille Institute of America)
+Files downloaded from Google Fonts (latin subset) and served locally so the reader works offline and makes no network requests.

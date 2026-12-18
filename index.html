@@ -4,57 +4,212 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steward</title>
-  <meta name="description" content="Short levels built on the Quran and hadith. Each one ends with one thing to do today.">
+  <meta name="description" content="Steward: the story of Adam and Shaytan, and the skill of self-control. A book that reads in your browser and works offline.">
   <meta name="theme-color" content="#0b0d26">
-  <meta name="color-scheme" content="dark">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Steward">
+  <link rel="preload" href="fonts/literata-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="css/book.css">
+  <link rel="stylesheet" href="css/reader.css">
 </head>
-<body>
-  <a class="skip" href="#app">Skip to content</a>
+<body data-theme="paper">
+  <a class="skip" href="#viewport">Skip to the text</a>
 
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="#/" aria-label="Steward, home">
-        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-          <defs><linearGradient id="bm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe2a0"/><stop offset="1" stop-color="#e6a23c"/></linearGradient></defs>
-          <path d="M16 2 L28 9 V23 L16 30 L4 23 V9Z" fill="none" stroke="url(#bm)" stroke-width="2.2" stroke-linejoin="round"/>
-          <path d="M16 9 C 12 13 12 17 16 23 C 20 17 20 13 16 9Z" fill="url(#bm)"/>
-        </svg>
-        <span class="brand-word">Steward</span>
-      </a>
+  <!-- Cover -->
+  <main id="cover" class="cover" aria-label="Book cover"></main>
+
+  <!-- Reading view -->
+  <div id="reader" class="reader" hidden>
+    <header class="r-top">
+      <button type="button" class="icon-btn" data-act="cover" aria-label="Back to the cover">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v16H5.5C4.7 20 4 19.3 4 18.5Z M13 4h5.5c.8 0 1.5.7 1.5 1.5v13c0 .8-.7 1.5-1.5 1.5H13Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </button>
+      <button type="button" class="icon-btn" data-act="contents" aria-label="Contents, bookmarks and notes">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <div class="r-heading">
+        <span class="r-label" id="r-label"></span>
+        <span class="r-title" id="r-title"></span>
+      </div>
+      <button type="button" class="icon-btn" data-act="search" aria-label="Search the book">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 20 20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <button type="button" class="icon-btn aa" data-act="settings" aria-label="Reading settings"><span aria-hidden="true">Aa</span></button>
+      <button type="button" class="icon-btn" data-act="bookmark" aria-pressed="false" aria-label="Bookmark this page">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="bm-shape" d="M6 3h12v18l-6-4.5L6 21Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </header>
+
+    <div id="viewport" class="r-viewport" tabindex="0" role="region" aria-label="Book text. Use the arrow keys to turn pages.">
+      <div id="box" class="r-box">
+        <article id="flow" class="book flow"></article>
+      </div>
+      <span id="ribbon" class="ribbon" hidden aria-hidden="true"></span>
     </div>
-  </header>
 
-  <div id="app" tabindex="-1">
-    <noscript><p style="padding:2rem">Steward needs JavaScript to run.</p></noscript>
+    <footer class="r-bottom">
+      <button type="button" class="icon-btn" data-act="prev" aria-label="Previous page">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="r-progress">
+        <input type="range" id="r-scrub" class="scrub" min="1" max="1" value="1" aria-label="Page in this chapter">
+        <div class="r-meta"><span id="r-page"></span><span id="r-time"></span></div>
+        <div class="bookbar" role="progressbar" aria-label="Progress through the book" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="r-bookbar"></span></div>
+      </div>
+      <button type="button" class="icon-btn" data-act="next" aria-label="Next page">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </footer>
+    <nav id="end-nav" class="end-nav" hidden aria-label="Chapters">
+      <button type="button" class="btn btn-ghost btn-sm" data-act="prev">Previous section</button>
+      <button type="button" class="btn btn-gold btn-sm" data-act="next">Next section</button>
+    </nav>
   </div>
 
-  <nav class="mainnav" aria-label="Main">
-        <a href="#/" data-nav="worlds">
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 18 L9 9 L13 14 L16 10 L21 18Z" fill="currentColor"/><circle cx="17" cy="6" r="2" fill="currentColor"/></svg>
-          <span>Worlds</span></a>
-        <a href="#/practice" data-nav="practice">
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 21 V9 a6 6 0 0 1 12 0 V21" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8 17 H16 M8 13 H16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-          <span>Practice</span></a>
-        <a href="#/journey" data-nav="journey">
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20 V12 M10 20 V6 M16 20 V10 M22 20 H2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
-          <span>Journey</span></a>
-        <a href="#/settings" data-nav="settings" class="nav-settings">
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 2.5 V5.5 M12 18.5 V21.5 M2.5 12 H5.5 M18.5 12 H21.5 M5.3 5.3 L7.4 7.4 M16.6 16.6 L18.7 18.7 M5.3 18.7 L7.4 16.6 M16.6 7.4 L18.7 5.3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-          <span>Settings</span></a>
-  </nav>
+  <!-- Selection and highlight menu -->
+  <div id="sel-pop" class="sel-pop" hidden role="toolbar" aria-label="Highlight">
+    <button type="button" class="swatch-btn" data-act="hl-color" data-color="yellow" aria-label="Yellow highlight"><span class="swatch" data-color="yellow"></span></button>
+    <button type="button" class="swatch-btn" data-act="hl-color" data-color="green" aria-label="Green highlight"><span class="swatch" data-color="green"></span></button>
+    <button type="button" class="swatch-btn" data-act="hl-color" data-color="blue" aria-label="Blue highlight"><span class="swatch" data-color="blue"></span></button>
+    <button type="button" class="swatch-btn" data-act="hl-color" data-color="pink" aria-label="Pink highlight"><span class="swatch" data-color="pink"></span></button>
+    <span class="pop-sep" aria-hidden="true"></span>
+    <button type="button" class="pop-btn" data-act="hl-note">Note</button>
+    <button type="button" class="pop-btn" data-act="hl-copy">Copy</button>
+    <button type="button" class="pop-btn danger" data-act="hl-delete" hidden>Delete</button>
+  </div>
+
+  <!-- Footnote -->
+  <div id="fn-pop" class="fn-pop" hidden role="dialog" aria-label="Note">
+    <div id="fn-text" class="book"></div>
+    <button type="button" class="btn btn-ghost btn-sm" data-act="fn-close">Close</button>
+  </div>
+
+  <!-- Contents, bookmarks, notes -->
+  <dialog id="drawer" class="drawer" aria-label="Contents, bookmarks and notes">
+    <div class="drawer-head">
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" data-act="tab" data-tab="contents" aria-selected="true">Contents</button>
+        <button type="button" role="tab" data-act="tab" data-tab="bookmarks" aria-selected="false">Bookmarks</button>
+        <button type="button" role="tab" data-act="tab" data-tab="notes" aria-selected="false">Highlights</button>
+      </div>
+      <form method="dialog"><button class="icon-btn" aria-label="Close"><span aria-hidden="true">✕</span></button></form>
+    </div>
+    <div id="drawer-body" class="drawer-body" role="tabpanel"></div>
+  </dialog>
+
+  <!-- Search -->
+  <dialog id="search" class="panel-dlg" aria-labelledby="search-title">
+    <div class="dlg-head">
+      <h2 id="search-title" class="dlg-title">Search the book</h2>
+      <form method="dialog"><button class="icon-btn" aria-label="Close"><span aria-hidden="true">✕</span></button></form>
+    </div>
+    <form id="search-form" role="search">
+      <label class="visually-hidden" for="search-input">Search for</label>
+      <input id="search-input" type="search" placeholder="Search for a word or phrase" autocomplete="off" enterkeyhint="search">
+    </form>
+    <div id="search-results" class="search-results"></div>
+  </dialog>
+
+  <!-- Reading settings -->
+  <dialog id="settings" class="panel-dlg" aria-labelledby="settings-title">
+    <div class="dlg-head">
+      <h2 id="settings-title" class="dlg-title">Reading settings</h2>
+      <form method="dialog"><button class="icon-btn" aria-label="Close"><span aria-hidden="true">✕</span></button></form>
+    </div>
+
+    <fieldset class="set">
+      <legend>Theme</legend>
+      <div class="seg themes">
+        <label><input type="radio" name="theme" value="paper"><span class="theme-chip t-paper">Paper</span></label>
+        <label><input type="radio" name="theme" value="sepia"><span class="theme-chip t-sepia">Sepia</span></label>
+        <label><input type="radio" name="theme" value="dusk"><span class="theme-chip t-dusk">Dusk</span></label>
+        <label><input type="radio" name="theme" value="night"><span class="theme-chip t-night">Night</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="set">
+      <legend>Font</legend>
+      <div class="seg fonts">
+        <label><input type="radio" name="font" value="literata"><span style="font-family:Literata">Literata</span></label>
+        <label><input type="radio" name="font" value="fraunces"><span style="font-family:Fraunces">Fraunces</span></label>
+        <label><input type="radio" name="font" value="atkinson"><span style="font-family:'Atkinson Hyperlegible'">Atkinson</span></label>
+        <label><input type="radio" name="font" value="inter"><span style="font-family:Inter">Inter</span></label>
+      </div>
+    </fieldset>
+
+    <div class="set">
+      <label class="set-label" for="set-size">Text size <output id="size-out"></output></label>
+      <div class="size-row"><span class="a-small" aria-hidden="true">A</span><input id="set-size" type="range" name="size" min="1" max="7" step="1"><span class="a-big" aria-hidden="true">A</span></div>
+    </div>
+
+    <fieldset class="set">
+      <legend>Line spacing</legend>
+      <div class="seg">
+        <label><input type="radio" name="leading" value="1"><span>Tight</span></label>
+        <label><input type="radio" name="leading" value="2"><span>Normal</span></label>
+        <label><input type="radio" name="leading" value="3"><span>Loose</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="set">
+      <legend>Margins</legend>
+      <div class="seg">
+        <label><input type="radio" name="margins" value="1"><span>Narrow</span></label>
+        <label><input type="radio" name="margins" value="2"><span>Normal</span></label>
+        <label><input type="radio" name="margins" value="3"><span>Wide</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="set">
+      <legend>Layout</legend>
+      <div class="seg">
+        <label><input type="radio" name="layout" value="paged"><span>Pages</span></label>
+        <label><input type="radio" name="layout" value="scroll"><span>Scroll</span></label>
+      </div>
+      <label class="check"><input type="checkbox" name="spread"> Two pages side by side on wide screens</label>
+      <label class="check"><input type="checkbox" name="justify"> Justify text</label>
+    </fieldset>
+
+    <div class="set">
+      <button type="button" class="btn btn-ghost btn-sm" data-act="reset-settings">Reset to defaults</button>
+    </div>
+
+    <div class="set data">
+      <h3 class="set-h">Your highlights and notes</h3>
+      <p class="set-help">Everything stays on this device. Nothing is sent anywhere.</p>
+      <div class="btn-row">
+        <button type="button" class="btn btn-ghost btn-sm" data-act="export-md">Export highlights as text</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="export-json">Export all data</button>
+        <button type="button" class="btn btn-ghost btn-sm danger" data-act="delete-ask">Delete my data</button>
+      </div>
+      <div id="delete-confirm" class="confirm" hidden role="alert">
+        <p><strong>Delete your bookmarks, highlights, notes and reading position?</strong> This cannot be undone.</p>
+        <div class="btn-row"><button type="button" class="btn btn-gold btn-sm" data-act="delete-yes">Yes, delete</button><button type="button" class="btn btn-ghost btn-sm" data-act="delete-no">Cancel</button></div>
+      </div>
+      <p class="set-help" id="about-edition"></p>
+    </div>
+  </dialog>
+
+  <!-- Note editor -->
+  <dialog id="note-dlg" class="panel-dlg small" aria-labelledby="note-title">
+    <h2 id="note-title" class="dlg-title">Note</h2>
+    <blockquote id="note-quote" class="note-quote"></blockquote>
+    <label class="visually-hidden" for="note-text">Your note</label>
+    <textarea id="note-text" rows="5" placeholder="Write your note"></textarea>
+    <div class="btn-row end">
+      <button type="button" class="btn btn-ghost btn-sm" data-act="note-cancel">Cancel</button>
+      <button type="button" class="btn btn-gold btn-sm" data-act="note-save">Save note</button>
+    </div>
+  </dialog>
 
   <div id="live" class="visually-hidden" aria-live="polite"></div>
 
-  <script src="content.js"></script>
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/reader/main.js"></script>
 </body>
 </html>

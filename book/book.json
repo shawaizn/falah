@@ -1,0 +1,165 @@
+{
+  "title": "Steward",
+  "subtitle": "The story of Adam and Shaytan, and the skill of self-control",
+  "author": "Author name",
+  "language": "en",
+  "edition": "Draft 0.1",
+  "date": "2026-12-18",
+  "identifier": "urn:uuid:REPLACE-WITH-A-UUID-OR-ISBN",
+  "cover": {
+    "scene": "myself",
+    "kicker": "Book one"
+  },
+  "stylesheet": "css/book.css",
+  "sections": [
+    {
+      "id": "title",
+      "file": "book/front/title.html",
+      "title": "Title page",
+      "type": "front",
+      "toc": false,
+      "label": ""
+    },
+    {
+      "id": "copyright",
+      "file": "book/front/copyright.html",
+      "title": "Copyright",
+      "type": "front",
+      "toc": false,
+      "label": ""
+    },
+    {
+      "id": "intro",
+      "file": "book/front/introduction.html",
+      "title": "Introduction: Before you begin",
+      "type": "front",
+      "toc": true,
+      "label": "Introduction"
+    },
+    {
+      "id": "ch01",
+      "file": "book/chapters/ch01.html",
+      "title": "Allah appoints a steward on the earth",
+      "type": "chapter",
+      "toc": true,
+      "part": "Part One · The story",
+      "label": "Chapter 1"
+    },
+    {
+      "id": "ch02",
+      "file": "book/chapters/ch02.html",
+      "title": "Iblis refuses",
+      "type": "chapter",
+      "toc": true,
+      "part": "Part One · The story",
+      "label": "Chapter 2"
+    },
+    {
+      "id": "ch03",
+      "file": "book/chapters/ch03.html",
+      "title": "His oath",
+      "type": "chapter",
+      "toc": true,
+      "part": "Part One · The story",
+      "label": "Chapter 3"
+    },
+    {
+      "id": "ch04",
+      "file": "book/chapters/ch04.html",
+      "title": "The command and the small step",
+      "type": "chapter",
+      "toc": true,
+      "part": "Part One · The story",
+      "label": "Chapter 4"
+    },
+    {
+      "id": "ch05",
+      "file": "book/chapters/ch05.html",
+      "title": "The whisper",
+      "type": "chapter",
+      "toc": true,
+      "part": "Part One · The story",
+      "label": "Chapter 5"
+    },
+    {
+      "id": "ch06",
+      "file": "book/chapters/ch06.html",
+      "title": "Adam forgot, and had no determination",
+      "type": "chapter",
+      "toc": true,
+      "part": "Part One · The story",
+      "label": "Chapter 6"
+    },
+    {
+      "id": "ch07",
+      "file": "book/chapters/ch07.html",
+      "title": "The fall",
+      "type": "chapter",
+      "toc": true,
+      "part": "Part One · The story",
+      "label": "Chapter 7"
+    },
+    {
+      "id": "ch08",
+      "file": "book/chapters/ch08.html",
+      "title": "The way back",
+      "type": "chapter",
+      "toc": true,
+      "part": "Part One · The story",
+      "label": "Chapter 8"
+    },
+    {
+      "id": "ch09",
+      "file": "book/chapters/ch09.html",
+      "title": "The enmity continues, and what to do with it",
+      "type": "chapter",
+      "toc": true,
+      "part": "Part One · The story",
+      "label": "Chapter 9"
+    },
+    {
+      "id": "ch10",
+      "file": "book/chapters/ch10.html",
+      "title": "After the story: how the friend works for you",
+      "type": "chapter",
+      "toc": true,
+      "part": "Part Two · The practice",
+      "label": "Chapter 10"
+    },
+    {
+      "id": "appendix-a",
+      "file": "book/back/ladder.html",
+      "title": "The prayer ladder",
+      "type": "appendix",
+      "toc": true,
+      "part": "Appendices",
+      "label": "Appendix A"
+    },
+    {
+      "id": "appendix-b",
+      "file": "book/back/tricks.html",
+      "title": "The seven tricks",
+      "type": "appendix",
+      "toc": true,
+      "part": "Appendices",
+      "label": "Appendix B"
+    },
+    {
+      "id": "appendix-c",
+      "file": "book/back/further.html",
+      "title": "Watch and read",
+      "type": "appendix",
+      "toc": true,
+      "part": "Appendices",
+      "label": "Appendix C"
+    },
+    {
+      "id": "about",
+      "file": "book/back/about.html",
+      "title": "A note on sources",
+      "type": "back",
+      "toc": true,
+      "label": "About this edition"
+    }
+  ]
+}
