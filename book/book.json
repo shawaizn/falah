@@ -31,7 +31,7 @@
     {
       "id": "intro",
       "file": "book/front/introduction.html",
-      "title": "Introduction: Before you begin",
+      "title": "Before you begin",
       "type": "front",
       "toc": true,
       "label": "Introduction"

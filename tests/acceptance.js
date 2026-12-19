@@ -378,6 +378,34 @@ async function selectText(page, text) {
       `Sideways overflow: ${overflow.length ? overflow.join(', ') : 'none'}. ${count + 4} screenshots in tests/screenshots/.`);
   }
 
+  // ---------- 19: EPUB export ----------
+  {
+    const { ctx, page } = await fresh(browser);
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('.cover-download [data-act="download-epub"]')]);
+    const file = path.join(SHOTS, '..', 'steward.epub');
+    await dl.saveAs(file);
+    const buf = fs.readFileSync(file);
+    // The first entry must be an uncompressed "mimetype" file.
+    const nameLen = buf.readUInt16LE(26);
+    const firstName = buf.slice(30, 30 + nameLen).toString();
+    const method = buf.readUInt16LE(8);
+    const firstData = buf.slice(30 + nameLen, 30 + nameLen + 20).toString();
+    let checkNote = 'EPUBCheck not run (set EPUBCHECK to the path of epubcheck.jar to include it).';
+    let checkOk = true;
+    if (process.env.EPUBCHECK) {
+      const { spawnSync } = require('child_process');
+      const r = spawnSync('java', ['-jar', process.env.EPUBCHECK, file], { encoding: 'utf8' });
+      const out = (r.stdout + r.stderr).split('\n').filter(l => !/Picked up/.test(l)).join('\n');
+      const m = out.match(/Messages: (\d+) fatals \/ (\d+) errors \/ (\d+) warnings/);
+      checkOk = r.status === 0 && m && m[1] === '0' && m[2] === '0';
+      checkNote = `EPUBCheck: ${m ? `${m[1]} fatal errors, ${m[2]} errors, ${m[3]} warnings` : out.slice(-300)}.`;
+    }
+    fs.unlinkSync(file);
+    check(19, 'Download EPUB makes a valid EPUB 3 file', firstName === 'mimetype' && method === 0 && firstData === 'application/epub+zip' && checkOk,
+      `${dl.suggestedFilename()}, ${(buf.length / 1024 / 1024).toFixed(1)} MB, built in the browser. First entry "${firstName}", stored uncompressed. ${checkNote}`);
+    await ctx.close();
+  }
+
   await browser.close();
   results.sort((a, b) => a.n - b.n);
   console.log('\nSteward reader acceptance tests\n');

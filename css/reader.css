@@ -367,3 +367,8 @@ textarea { resize: vertical; font-family: "Literata", serif; line-height: 1.5; m
 }
 .r-viewport:focus, .r-viewport:focus-visible { outline: none; border-radius: 0; }
 .r-viewport:focus-visible { box-shadow: inset 0 2px 0 var(--r-accent); }
+
+.cover-download { margin: 1rem 0 0; font-size: .9rem; color: #c9c5df; }
+.link-btn { padding: .4rem 0; border: 0; background: none; color: var(--gold); font-weight: 650; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; min-height: 44px; }
+.link-btn:disabled { opacity: .6; cursor: default; }
+.epub-status:empty { display: none; }

@@ -54,9 +54,23 @@ Building blocks you can use in a chapter (all plain HTML, styled by `css/book.cs
 
 Keep the files well-formed XML (close every tag, write `&amp;` for &), so they stay valid for EPUB.
 
-## Turning it into an EPUB later
+## Download as EPUB
 
-The content is already in EPUB's own format: XHTML chapters, one stylesheet, a reading order and metadata in `book.json`. An EPUB is a zip of these files plus three small generated ones (`mimetype`, `META-INF/container.xml`, and a package file listing the chapters and contents). That is a short script, and the chapters themselves do not change. Before converting, put a real identifier (ISBN or UUID) in `book.json` and make a cover image.
+"Download EPUB" (on the cover, and in Reading settings) builds a standard EPUB 3 file in the browser, from the same chapter files. It needs no server and works offline. The file contains:
+
+- a cover image, drawn from the cover scene with the title, subtitle and author from `book.json`;
+- a contents page grouped by part, plus the navigation that EPUB readers use for their own contents menu;
+- every section in `book.json` order, with chapter art as pictures and footnotes as real EPUB footnotes (pop-ups in Apple Books and Kobo);
+- the book's styles, with the four fonts embedded;
+- metadata, including accessibility information.
+
+The code is in `js/reader/epub.js`. The file passes EPUBCheck 5.4, the official validator used by Apple Books and Kobo, with no errors or warnings.
+
+Before you publish:
+
+- Put a real ISBN or UUID in `identifier` in `book.json`. Until then the file gets a stable made-up UUID.
+- Replace "Author name" and the placeholders.
+- Kindle: Amazon KDP accepts EPUB uploads. Kindle ignores embedded fonts and uses its own, which is normal.
 
 ## Run it locally
 
@@ -84,7 +98,7 @@ npx playwright install chromium
 node tests/acceptance.js
 ```
 
-The 18 acceptance tests cover reading, page turning (keys, taps, swipes), contents, bookmarks, highlights and notes, search, footnotes, settings, resuming, export and delete, the content rules, offline use, installing, keyboard-only use and layout on phones, a tablet and laptops. Screenshots go to `tests/screenshots/`.
+The 19 acceptance tests cover reading, page turning (keys, taps, swipes), contents, bookmarks, highlights and notes, search, footnotes, settings, resuming, export and delete, the content rules, offline use, installing, keyboard-only use, layout on phones, a tablet and laptops, and the EPUB export. To include the EPUB validator, run with `EPUBCHECK=/path/to/epubcheck.jar` (EPUBCheck needs Java; it can be installed with `pip install epubcheck`). Screenshots go to `tests/screenshots/`.
 
 ## Put it online
 

@@ -1,7 +1,7 @@
 /* Steward reader service worker: caches the reader and the whole book on first load,
    then serves everything offline. It only ever fetches the app's own files.
    Raise CACHE whenever a file changes (including a chapter). */
-const CACHE = 'steward-book-v1';
+const CACHE = 'steward-book-v2';
 const FILES = [
   "./",
   "./index.html",
@@ -12,6 +12,7 @@ const FILES = [
   "./js/reader/book.js",
   "./js/reader/paginator.js",
   "./js/reader/annotate.js",
+  "./js/reader/epub.js",
   "./js/art.js",
   "./js/levelart.js",
   "./book/book.json",

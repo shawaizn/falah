@@ -251,6 +251,7 @@ function renderCover() {
             : `<a class="btn btn-gold btn-lg" href="#/read/${esc(book.sections[0].id)}">Start reading</a>`}
           <button type="button" class="btn btn-ghost" data-act="contents">Contents</button>
         </div>
+        <p class="cover-download"><button type="button" class="link-btn" data-act="download-epub">Download as EPUB</button> <span class="epub-status" aria-live="polite"></span></p>
         ${hcount || store.state.bookmarks.length ? `<p class="cover-stats">${hcount} highlight${hcount === 1 ? '' : 's'} · ${store.state.bookmarks.length} bookmark${store.state.bookmarks.length === 1 ? '' : 's'}</p>` : ''}
         <p class="cover-note">Draft edition. Nothing in this book has been reviewed by a scholar yet.</p>
       </div>
@@ -642,6 +643,7 @@ document.addEventListener('click', async e => {
       }
       case 'note-cancel': noteDlg.close(); return;
       case 'fn-close': els.fnPop.hidden = true; return;
+      case 'download-epub': downloadEpub(act); return;
       case 'export-md': download(`${slug(book.title)}-highlights.md`, store.exportMarkdown(book), 'text/markdown'); return;
       case 'export-json': download(`${slug(book.title)}-reader-data.json`, store.exportJSON(book), 'application/json'); return;
       case 'delete-ask': $('#delete-confirm').hidden = false; $('[data-act="delete-yes"]').focus(); return;
@@ -758,6 +760,34 @@ new ResizeObserver(() => {
   // The old layout stays in place until we re-lay it, so the anchor is read just before.
   resizeTimer = setTimeout(() => layoutAndKeep(pager.anchor()), 120);
 }).observe(els.viewport);
+
+let epubBusy = false;
+async function downloadEpub(button) {
+  if (epubBusy) return;
+  epubBusy = true;
+  const statuses = $$('.epub-status');
+  const say = msg => { statuses.forEach(el => { el.textContent = msg; }); };
+  const label = button.textContent;
+  $$('[data-act="download-epub"]').forEach(b => { b.disabled = true; });
+  button.textContent = 'Preparing…';
+  try {
+    const { buildEpub } = await import('./epub.js');
+    const blob = await buildEpub(book, step => say(step + '…'));
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `${slug(book.title)}.epub`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    say(`Ready: ${slug(book.title)}.epub (${(blob.size / 1024 / 1024).toFixed(1)} MB).`);
+    announce('The EPUB file has been downloaded.');
+  } catch (e) {
+    say('Sorry, the EPUB could not be made. ' + (e && e.message ? e.message : ''));
+  } finally {
+    button.textContent = label;
+    $$('[data-act="download-epub"]').forEach(b => { b.disabled = false; });
+    epubBusy = false;
+  }
+}
 
 function slug(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
 
